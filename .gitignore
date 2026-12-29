@@ -1,0 +1,9 @@
+# Yours only: passwords, links and backups
+settings.conf
+settings.conf.*
+invite.html
+!l4d2kit/invite.html
+invite-link.txt
+*.log
+backup-*/
+__pycache__/

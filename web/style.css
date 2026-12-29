@@ -1,0 +1,147 @@
+/* The game's art and its health bars bring the colour. Everything else stays quiet. */
+@font-face { font-family: Plex; src: url(/fonts/IBMPlexSansCondensed-Regular.ttf); font-weight: 400; font-display: swap }
+@font-face { font-family: Plex; src: url(/fonts/IBMPlexSansCondensed-SemiBold.ttf); font-weight: 600; font-display: swap }
+
+:root {
+  --wall: #26302c; --deep: #1b2320; --lift: #35423d; --edge: #6d7d75;
+  --chalk: #edf0e7; --dim: #b2beb5;
+  --well: #86b94f; --hurt: #e6ab36; --down: #d9604a;
+  --side: clamp(1rem, 4vw, 3rem);
+  color-scheme: dark;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; min-height: 100vh; background: var(--wall); color: var(--chalk); font: 1.0625rem/1.45 Plex, "Arial Narrow", sans-serif }
+h1, h2, p, ul, pre { margin: 0; padding: 0 }
+h1, h2 { font-weight: 600; line-height: 1.1; text-wrap: balance; overflow-wrap: anywhere }
+h1 { font-size: 1.5rem }
+h2 { font-size: 1.375rem }
+ul { list-style: none }
+canvas { display: block; background: var(--deep) }
+small { display: block; font-size: .9375rem; color: var(--dim) }
+code, pre { font: .875rem/1.5 ui-monospace, Menlo, Consolas, monospace }
+.dim { color: var(--dim) }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+
+button, .field { font: inherit; min-height: 2.75rem; border-radius: 2px; border: 1px solid var(--edge); color: inherit }
+button { cursor: pointer; padding: .4rem 1rem; font-weight: 600; background: none; white-space: nowrap }
+button:hover:enabled { background: var(--lift) }
+button.main { background: var(--chalk); border-color: var(--chalk); color: var(--deep) }
+button.main:hover:enabled { background: #fff }
+button.quiet { border-color: transparent; color: var(--dim); font-weight: 400 }
+button:disabled { opacity: .5; cursor: default }
+.field { width: 100%; background: var(--deep); padding: .4rem .75rem }
+.field::placeholder { color: var(--dim); opacity: .75 }
+:focus-visible { outline: 3px solid var(--hurt); outline-offset: 2px }
+
+#app { min-height: 100vh; display: flex; flex-direction: column }
+main { flex: 1 }
+
+/* ----- top ----- */
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 2.5rem; padding: 1.1rem var(--side) }
+#who { flex: 1 1 18rem; min-width: 0 }
+#status { color: var(--dim) }
+#status::before { content: ""; display: inline-block; width: .65rem; height: .65rem; margin-right: .5rem; background: var(--edge) }
+.on #status::before { background: var(--well) }
+.starting #status::before { background: var(--hurt) }
+nav { display: flex; gap: 1.5rem }
+nav a { color: var(--dim); text-decoration: none; font-weight: 600; padding: .6rem 0; border-bottom: 3px solid transparent }
+nav a:hover { color: var(--chalk) }
+nav a[aria-current] { color: var(--chalk); border-color: var(--chalk) }
+#power { display: flex; gap: .5rem }
+
+#job { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1.5rem; padding: .5rem var(--side); background: var(--lift) }
+#job strong::before { content: ""; display: inline-block; width: .65rem; height: .65rem; margin-right: .5rem; background: var(--hurt) }
+#job.done strong::before { background: var(--well) } #job.bad strong::before { background: var(--down) }
+#job details[open] { order: 1; flex-basis: 100% }
+#job summary { cursor: pointer; padding: .5rem 0 }
+#job pre { max-height: 16rem; overflow: auto; white-space: pre-wrap; background: var(--deep); padding: .75rem; margin-bottom: .5rem }
+#job button { margin-left: auto }
+
+/* ----- play ----- */
+#stage { display: grid; grid-template-columns: minmax(0, 62rem) minmax(20rem, 1fr); background: var(--deep) }
+/* The game stores these pictures squeezed and stretches them to the screen's shape, so do the same. */
+#poster { width: 100%; aspect-ratio: 16 / 9; object-fit: fill }
+#choice { display: flex; flex-direction: column; padding: 1.5rem var(--side) 1.5rem 1.75rem; min-width: 0; max-width: 34rem }
+#title { font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1 }
+#tagline { color: var(--dim); margin-top: .5rem; text-wrap: balance }
+#chapters { border: 0; margin: 1.25rem 0; padding: 0; min-width: 0; display: grid; gap: 2px }
+#chapters legend { padding: 0; margin-bottom: .4rem; color: var(--dim) }
+#chapters label { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .9rem; align-items: center; cursor: pointer; border-left: 4px solid transparent; padding: 2px 0 2px 6px }
+#chapters canvas { width: 6.5rem; aspect-ratio: 2 / 1; object-fit: cover; opacity: .6 }
+#chapters label:hover { background: var(--wall) }
+#chapters label:hover canvas, #chapters :checked ~ canvas { opacity: 1 }
+#chapters label:has(:checked) { background: var(--lift); border-color: var(--chalk); font-weight: 600 }
+#chapters label:has(:focus-visible) { outline: 3px solid var(--hurt); outline-offset: -1px }
+#chapters small { font-weight: 400 }
+#play { margin-top: auto; min-height: 3.25rem; font-size: 1.1875rem; white-space: normal }
+
+#view-play section { padding: 2rem var(--side) 0 }
+.shelf { display: grid; gap: 1.1rem .9rem; margin-top: .8rem; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)) }
+.shelf button { padding: 0; border: 0; text-align: left; white-space: normal; background: none; display: flex; flex-direction: column; align-items: stretch; min-width: 0 }
+.shelf button:hover:enabled { background: none }
+.shelf canvas { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; margin-bottom: .4rem }
+.shelf button:hover canvas { outline: 2px solid var(--edge) }
+.shelf [aria-pressed=true] canvas { outline: 4px solid var(--chalk) }
+.shelf small { font-weight: 400 }
+.playing::before { content: ""; display: inline-block; width: .55rem; height: .55rem; margin-right: .4rem; background: var(--well) }
+
+/* ----- maps ----- */
+#view-maps { align-content: start; display: grid; gap: 2.5rem 4rem; padding: 1.5rem var(--side) 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); align-items: start }
+#maps-form { display: grid; gap: 1rem; justify-items: start }
+#maps-form label { display: grid; gap: .5rem; width: 100% }
+#installed { display: grid; gap: .75rem; margin-top: 1rem }
+#installed li:not(.dim) { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem; align-items: center }
+#installed canvas { width: 100%; aspect-ratio: 2 / 1; object-fit: cover }
+#installed b { font-weight: 600 }
+
+/* ----- settings ----- */
+#settings-form { padding: 1.5rem var(--side) 0; max-width: 62rem }
+#settings-form section { display: grid; gap: .75rem; padding-bottom: 2.5rem }
+#settings-form h2 { margin-bottom: .25rem }
+#settings-form label, .line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: .4rem 2rem; align-items: center; min-height: 2.75rem }
+.line button { justify-self: start }
+#save-bar { position: sticky; bottom: var(--hud, 5rem); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; background: var(--wall); padding: .75rem 0 }
+
+/* ----- console ----- */
+#view-console { padding: .5rem var(--side) 0; display: flex; flex-direction: column }
+#log { flex: 1 0 14rem; height: 14rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--deep); padding: 1rem }
+#command-form { display: flex; gap: .5rem; margin-top: .5rem }
+
+/* ----- players, along the bottom like in the game ----- */
+footer { position: sticky; bottom: 0; margin-top: 2.5rem; display: flex; align-items: center; gap: 1rem; padding: .6rem var(--side); background: var(--deep) }
+#players { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem }
+#players li { min-width: 0 }
+#players button, #players span.open { display: block; width: 100%; min-height: 0; padding: .2rem 0 0; border: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#players button:hover { text-decoration: underline; background: none }
+#players .open { color: var(--dim) }
+.bar { height: .5rem; margin-top: .25rem; background: var(--lift) }
+.bar i { display: block; height: 100%; background: var(--well) }
+.bar i.hurt { background: var(--hurt) } .bar i.down { background: var(--down) }
+
+/* ----- messages and login ----- */
+#note { position: fixed; z-index: 2; inset: auto 1rem 6rem; margin: auto; width: fit-content; max-width: 36rem; background: var(--chalk); color: var(--deep); padding: .75rem 1.1rem; font-weight: 600 }
+#note.bad { border-left: 8px solid var(--down) }
+dialog { width: min(26rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; background: var(--lift); color: var(--chalk) }
+dialog::backdrop { background: rgb(12 16 14 / .75) }
+dialog p { margin: .6rem 0 1.4rem }
+dialog form { display: flex; gap: .5rem }
+#login { min-height: 100vh; display: grid; place-items: center; padding: 1rem }
+#login form { width: min(22rem, 100%); display: grid; gap: 1.1rem }
+#login h1 { font-size: 2.5rem }
+#login label { display: grid; gap: .4rem }
+
+@media (max-width: 60rem) {
+  #stage { grid-template-columns: minmax(0, 1fr) }
+  #choice { padding: 1.25rem var(--side) 1.5rem; max-width: none }
+}
+@media (max-width: 40rem) {
+  header { gap: .5rem 1rem }
+  nav { order: 3; flex-basis: 100%; justify-content: space-between }
+  #power { flex-wrap: wrap }
+  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #settings-form label, .line { grid-template-columns: minmax(0, 1fr) }
+  footer { padding-block: .4rem }
+  #players { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem .5rem; font-size: .875rem }
+  #logout { padding: .4rem 0 }
+}

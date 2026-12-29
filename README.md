@@ -1,0 +1,123 @@
+# L4D2 server kit
+
+Run your own Left 4 Dead 2 co-op server for up to 8 friends (or 16), and control it from a web page.
+
+- **Play:** see each campaign's poster and chapters, pick one, and start it. The server turns on if it's off.
+- **Easy to join:** friends open one page, click to get the maps, and click to join. No files to move.
+- **Custom maps:** paste Steam Workshop links and the server downloads them.
+- **Bigger groups:** more zombies and tougher Tanks for each player above 4.
+- **Clean floors:** dead zombies fade out for everyone. Players install nothing.
+- **Private:** new friends type the password in chat once, and the server remembers them.
+- **Sleeps when empty:** it stops by itself after 30 minutes with nobody playing.
+
+## Start here
+
+You need a 64-bit Intel or AMD machine with Debian or Ubuntu, about 20 GB of free disk space, and a user
+that can use `sudo`. Get this folder onto that machine, open a terminal in it, and run:
+
+```bash
+./l4d2.sh setup
+```
+
+```bash
+./l4d2.sh install
+```
+
+```bash
+./l4d2.sh web
+```
+
+The first asks four questions, the second installs everything, and the third prints the address and
+password of your control page.
+
+**New to this?** Follow the [step-by-step setup guide](docs/setup.md). It also covers opening the port on
+your router, inviting friends and fixing common problems.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `./l4d2.sh setup` | Create your settings by answering a few questions |
+| `./l4d2.sh install` | Install everything and start the server |
+| `./l4d2.sh web` / `web-off` | Turn the control page on or off |
+| `./l4d2.sh settings` | Apply changes you made in `settings.conf` |
+| `./l4d2.sh maps` | Download or update your Workshop maps |
+| `./l4d2.sh invite` | Create the page for your friends |
+| `./l4d2.sh update` | Update after a game update |
+| `./l4d2.sh check` | Check that everything works |
+| `./l4d2.sh logs` | Show live output |
+| `./l4d2.sh start` / `stop` / `restart` | Control the server |
+
+`settings` and `maps` restart the server if it's on.
+
+## Settings
+
+Change these on the control page, or in `settings.conf`. Every setting is explained in
+[settings.example.conf](settings.example.conf).
+
+With more than 4 survivors, `CHALLENGE` adds zombies and Tank health. On Normal difficulty:
+
+| Survivors | Zombies at once (full / light) | Tank health (full / light) |
+|---|---|---|
+| 4 | 30 | 4000 |
+| 6 | 45 / 38 | 6000 / 5000 |
+| 8 | 60 / 45 | 8000 / 6000 |
+
+Zombies at once never go above 80, and special infected aren't changed. Some maps set their own limits,
+which win over this.
+
+`settings` and `update` rewrite the game's `server.cfg`. Put your own server commands in
+`left4dead2/cfg/custom.cfg`, which is left alone.
+
+## Keep it safe
+
+- **Forward only UDP 27015** on your router. Never forward TCP 27015 (remote commands) or the control
+  page's port.
+- The control page answers only your home network, or a VPN such as Tailscale.
+- `settings.conf`, `invite.html` and `invite-link.txt` hold your passwords or private links. Git ignores
+  them. **If you upload this folder another way, leave them out.**
+- Turning on the control page lets your user start, stop and restart the game server, and nothing else,
+  without a sudo password.
+
+## How it's organised
+
+Each part does one job, so you can change one without reading the rest.
+
+| Where | What's inside |
+|---|---|
+| `l4d2.sh` | The commands above |
+| `scripts/` | What the commands do: `settings`, `install`, `configure`, `friends`, `services` |
+| `webui.py` | Starts the control page |
+| `l4d2kit/` | The control page's server, in Python with nothing to install |
+| `web/` | The control page itself: one HTML file, one CSS file, and a small script for each part in `web/js/` |
+| `plugins/` | Three SourceMod plugins made for this kit: fading bodies, extra challenge, password |
+| `docs/` | The setup guide and how to get an invite link |
+
+Some places to start:
+
+- **Colours and fonts:** the top of `web/style.css`.
+- **A new button or address on the page:** a function in `l4d2kit/api.py`, then a script in `web/js/`.
+- **A new setting:** `settings.example.conf`, a check in `scripts/settings.sh`, its use in
+  `scripts/configure.sh`, and to show it on the page, `l4d2kit/conf.py` and `web/index.html`.
+- **The invite page:** `l4d2kit/invite.html`.
+- **Your own plugin:** put the `.sp` file in `plugins/` and run `./l4d2.sh settings`.
+
+Campaign pictures and names are read from the game files on your server. None are included here.
+
+## Made with
+
+These are downloaded from their own sites during installation:
+[SourceMod and Metamod](https://www.sourcemod.net),
+[L4DToolZ](https://github.com/fdxx/l4dtoolz),
+[Left 4 DHooks](https://github.com/SilvDev/Left4DHooks) by SilverShot, and
+[l4dmultislots](https://github.com/fbef0102/L4D1_2-Plugins) by HarryPotter and others.
+
+## License
+
+Copyright (C) 2026 the L4D2 server kit authors. This is free software under the
+[GNU General Public License, version 3](LICENSE): you can use, change and share it, and if you share a changed
+version, it must stay under the same license. It comes with no warranty.
+
+The font in `web/fonts` is IBM Plex Sans Condensed, under its [own license](web/fonts/LICENSE.txt).
+
+This is a fan project. It isn't made or approved by Valve. Left 4 Dead is a trademark of Valve Corporation.

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L4D2 server</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/js/main.js"></script>
+
+<div id="login" hidden>
+  <form id="login-form">
+    <h1>L4D2 server</h1>
+    <label>Password
+      <input class="field" type="password" id="password" autocomplete="current-password" required></label>
+    <button class="main">Log in</button>
+    <p class="dim">Forgot it? Run <code>./l4d2.sh web</code> on the server to see it.</p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div id="who">
+      <h1 id="name"></h1>
+      <p id="status" role="status"></p>
+    </div>
+    <nav aria-label="Pages">
+      <a href="#play">Play</a><a href="#maps">Maps</a><a href="#settings">Settings</a><a href="#console">Console</a>
+    </nav>
+    <div id="power">
+      <button id="copy-link" hidden>Copy invite link</button>
+      <button id="restart">Restart</button>
+      <button id="stop">Stop</button>
+    </div>
+  </header>
+
+  <div id="job" role="status" hidden>
+    <strong id="job-title"></strong>
+    <details><summary>Details</summary><pre id="job-output" tabindex="0" aria-label="Task output"></pre></details>
+    <button class="quiet" id="job-close">Dismiss</button>
+  </div>
+
+  <main id="view-play">
+    <form id="stage">
+      <canvas id="poster" role="img"></canvas>
+      <div id="choice">
+        <h2 id="title"></h2>
+        <p id="tagline"></p>
+        <fieldset id="chapters"><legend>Start at</legend></fieldset>
+        <button class="main" id="play"></button>
+      </div>
+    </form>
+    <section id="shelf-own" hidden><h2>Custom maps</h2><div class="shelf"></div></section>
+    <section id="shelf-game"><h2>Campaigns</h2><div class="shelf"></div></section>
+  </main>
+
+  <main id="view-maps" hidden>
+    <form id="maps-form">
+      <h2>Add custom maps</h2>
+      <label>Steam Workshop links, one per line
+        <textarea class="field" name="WORKSHOP" rows="6" spellcheck="false" placeholder="https://steamcommunity.com/sharedfiles/filedetails/?id="></textarea></label>
+      <p class="dim">Use campaigns or a collection that isn't private. Take a line out to remove its map from the server.</p>
+      <button class="main">Download maps</button>
+    </form>
+    <section><h2>On your server</h2><ul id="installed"></ul></section>
+  </main>
+
+  <main id="view-settings" hidden>
+    <form id="settings-form">
+      <section>
+        <h2>Game</h2>
+        <label>Difficulty <select class="field" name="DIFFICULTY">
+          <option>Easy</option><option>Normal</option><option value="Hard">Advanced</option><option value="Impossible">Expert</option></select></label>
+        <label>Mode <select class="field" name="GAME_MODE">
+          <option value="coop">Co-op</option><option value="realism">Realism</option></select></label>
+        <label>Player slots <input class="field" name="MAX_PLAYERS" type="number" min="4" max="16" required></label>
+        <label><span>Extra challenge <small>More zombies and tougher Tanks for each player above 4</small></span>
+          <select class="field" name="CHALLENGE">
+            <option value="full">Twice as many with 8 players</option><option value="light">1.5 times as many with 8 players</option><option value="off">Off</option></select></label>
+        <label>Dead zombies <select class="field" name="DEAD_ZOMBIES">
+          <option value="fade">Fade out</option><option value="vanish">Vanish instantly</option><option value="normal">Stay</option></select></label>
+      </section>
+      <section>
+        <h2>Friends</h2>
+        <label>Server name <input class="field" name="SERVER_NAME" maxlength="60" required></label>
+        <label><span>Password to join <small>Changing it asks everyone again. Empty lets anyone in.</small></span>
+          <input class="field" name="SERVER_PASSWORD" maxlength="60" autocomplete="off"></label>
+        <label><span>Public address <small>Your home's public IP or domain, without the port</small></span>
+          <input class="field" name="SERVER_ADDRESS" autocomplete="off"></label>
+        <label id="link-row" hidden><span>Invite link <small>Keep it private: the page shows the password</small></span>
+          <input class="field" id="link" readonly></label>
+        <div class="line"><span>Invite page <small>The same page as a file you can send</small></span>
+          <button type="button" id="invite-file">Download invite page</button></div>
+      </section>
+      <section>
+        <h2>Running</h2>
+        <label>First campaign <select class="field" name="START_MAP"></select></label>
+        <label>Stop when nobody plays <select class="field" name="STOP_WHEN_EMPTY">
+          <option value="15">After 15 minutes</option><option value="30">After 30 minutes</option><option value="60">After 1 hour</option><option value="120">After 2 hours</option><option value="0">Never</option></select></label>
+        <label><span>Your Steam ID <small>Lets you type !admin in the game. Looks like STEAM_1:0:12345678</small></span>
+          <input class="field" name="ADMIN_STEAM_ID" autocomplete="off"></label>
+      </section>
+      <div id="save-bar"><button class="main" id="save">Save</button><p class="dim" id="save-note"></p></div>
+    </form>
+  </main>
+
+  <main id="view-console" hidden>
+    <pre id="log" tabindex="0" aria-label="Server output"></pre>
+    <form id="command-form">
+      <label for="command" class="sr">Command</label>
+      <input class="field" id="command" autocomplete="off" spellcheck="false" placeholder="say Starting in 5 minutes">
+      <button class="main">Send</button>
+      <button type="button" id="reload-log">Refresh</button>
+    </form>
+  </main>
+
+  <footer>
+    <ul id="players" aria-label="Players"></ul>
+    <button class="quiet" id="logout">Log out</button>
+  </footer>
+</div>
+
+<div id="note" role="alert" hidden></div>
+<dialog id="ask"><h2 id="ask-title"></h2><p id="ask-text"></p>
+  <form method="dialog"><button class="main" value="yes" id="ask-yes"></button><button value="no" id="ask-no">Cancel</button></form></dialog>
+</html>
