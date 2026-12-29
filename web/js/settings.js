@@ -3,7 +3,9 @@ import { api, request } from "./api.js";
 import { store, interrupts } from "./store.js";
 import { $, act, ask, copy, el, note, submit } from "./ui.js";
 
-const NO_RESTART = ["SERVER_ADDRESS", "STOP_WHEN_EMPTY"];   // the same list as in l4d2kit/api.py
+// The same lists as in l4d2kit/api.py.
+const ZOMBIES = ["ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE"];   // changed in the running game
+const NO_RESTART = ["SERVER_ADDRESS", "STOP_WHEN_EMPTY", ...ZOMBIES];
 const form = $("settings-form");
 const changed = () => [...new FormData(form)].filter(([k, v]) => v !== store.settings[k]);
 const restarts = () => store.game.power !== "off" && changed().some(([k]) => !NO_RESTART.includes(k));
@@ -49,9 +51,18 @@ export async function load() {
   render();
 }
 
+function zombies() {
+  const manual = form.elements.ZOMBIE_MODE.value === "manual", percent = +form.elements.ZOMBIE_PERCENT.value;
+  $("zombies-auto").hidden = manual; $("zombies-manual").hidden = !manual;
+  $("zombies-note").textContent = manual ? "The same for any number of players" : "Grows with the number of players";
+  $("zombies-amount").textContent = percent === 100 ? "Normal" : `${percent / 100} times normal`;
+  form.elements.ZOMBIE_PERCENT.setAttribute("aria-valuetext", $("zombies-amount").textContent);
+}
+
 export function render() {
+  zombies();
   const n = changed().length;
   $("save").disabled = !n;
   $("save").textContent = restarts() ? "Save and restart" : "Save";
-  $("save-note").textContent = !n ? "" : restarts() ? "The server restarts to use these changes." : store.game.power === "off" ? "Used the next time the server starts." : "No restart needed.";
+  $("save-note").textContent = !n ? "" : restarts() ? "The server restarts to use these changes." : store.game.power === "off" ? "Used the next time the server starts." : changed().some(([k]) => ZOMBIES.includes(k)) ? "Changes the game straight away. Nobody is disconnected." : "No restart needed.";
 }

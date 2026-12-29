@@ -11,6 +11,8 @@ from .web import SESSION_SECONDS
 
 # Changing these doesn't need a restart of the game.
 NO_RESTART = {"WORKSHOP", "SERVER_ADDRESS", "STOP_WHEN_EMPTY"}
+# These are loaded into the running game straight away.
+ZOMBIES = {"ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE"}
 
 jobs, launcher = Job(), game.Launcher()
 idle, library = game.Idle(jobs), None
@@ -126,11 +128,25 @@ def save(h):
     if jobs.info["running"]:
         raise UserError(f"Wait for this to finish first: {jobs.info['title']}")
     old, changed = change_conf(changes)
-    restart = bool(changed - NO_RESTART)
+    restart = bool(changed - NO_RESTART - ZOMBIES)
     if restart:
         # If the server can't use the new settings, put the previous ones back.
         jobs.start("Applying settings", ["settings"], on_fail=lambda: write_conf(old))
+    elif changed & ZOMBIES:
+        apply_zombies(old)
     h.reply(200, {"changed": len(changed), "applying": restart})
+
+
+def apply_zombies(old):
+    p = subprocess.run([SCRIPT, "zombies"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+    if p.returncode:
+        write_conf(old)
+        raise UserError(p.stderr.replace("ERROR: ", "").strip() or "Could not change the zombies")
+    if game.game_state()["power"] != "off":
+        try:
+            game.rcon("exec sourcemod/l4d2_challenge.cfg")
+        except OSError:
+            raise UserError("Saved. The game isn't answering right now, so this starts with the next map.")
 
 
 # ----- inviting friends -----

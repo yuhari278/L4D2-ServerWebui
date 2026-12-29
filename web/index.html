@@ -73,9 +73,13 @@
         <label>Mode <select class="field" name="GAME_MODE">
           <option value="coop">Co-op</option><option value="realism">Realism</option></select></label>
         <label>Player slots <input class="field" name="MAX_PLAYERS" type="number" min="4" max="16" required></label>
-        <label><span>Extra challenge <small>More zombies and tougher Tanks for each player above 4</small></span>
+        <div class="line" role="radiogroup" aria-labelledby="zombies-label"><span id="zombies-label">Zombies and Tanks <small id="zombies-note"></small></span>
+          <div class="toggle"><label><input type="radio" name="ZOMBIE_MODE" value="auto" class="sr"><span>Automatic</span></label><label><input type="radio" name="ZOMBIE_MODE" value="manual" class="sr"><span>Manual</span></label></div></div>
+        <label id="zombies-auto"><span>With more than 4 players</span>
           <select class="field" name="CHALLENGE">
-            <option value="full">Twice as many with 8 players</option><option value="light">1.5 times as many with 8 players</option><option value="off">Off</option></select></label>
+            <option value="full">Up to twice as many with 8</option><option value="light">Up to 1.5 times as many with 8</option><option value="off">No extra</option></select></label>
+        <label id="zombies-manual"><span>Amount <output id="zombies-amount"></output></span>
+          <input type="range" name="ZOMBIE_PERCENT" min="50" max="250" step="25"></label>
         <label>Dead zombies <select class="field" name="DEAD_ZOMBIES">
           <option value="fade">Fade out</option><option value="vanish">Vanish instantly</option><option value="normal">Stay</option></select></label>
       </section>

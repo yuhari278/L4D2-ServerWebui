@@ -5,7 +5,7 @@ Run your own Left 4 Dead 2 co-op server for up to 8 friends (or 16), and control
 - **Play:** see each campaign's poster and chapters, pick one, and start it. The server turns on if it's off.
 - **Easy to join:** friends open one page, click to get the maps, and click to join. No files to move.
 - **Custom maps:** paste Steam Workshop links and the server downloads them.
-- **Bigger groups:** more zombies and tougher Tanks for each player above 4.
+- **Your kind of hard:** zombies and Tanks grow with the number of players, or stay at an amount you set.
 - **Clean floors:** dead zombies fade out for everyone. Players install nothing.
 - **Private:** new friends type the password in chat once, and the server remembers them.
 - **Sleeps when empty:** it stops by itself after 30 minutes with nobody playing.
@@ -55,7 +55,10 @@ your router, inviting friends and fixing common problems.
 Change these on the control page, or in `settings.conf`. Every setting is explained in
 [settings.example.conf](settings.example.conf).
 
-With more than 4 survivors, `CHALLENGE` adds zombies and Tank health. On Normal difficulty:
+**Zombies and Tanks** can be automatic or manual, and change without a restart on the control page:
+
+- `ZOMBIE_MODE="manual"` always uses `ZOMBIE_PERCENT`, from 50 to 250. 100 is the normal game.
+- `ZOMBIE_MODE="auto"` grows with the group. `CHALLENGE` sets how much. On Normal difficulty:
 
 | Survivors | Zombies at once (full / light) | Tank health (full / light) |
 |---|---|---|

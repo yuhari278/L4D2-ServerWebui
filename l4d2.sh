@@ -32,7 +32,7 @@ TXT
 
 main() {
 	local cmd="${1:-}"
-	case "$cmd" in setup|install|settings|update|maps|invite|web|web-off|check|logs|start|stop|restart) ;; *) usage; exit 1 ;; esac
+	case "$cmd" in setup|install|settings|zombies|update|maps|invite|web|web-off|check|logs|start|stop|restart) ;; *) usage; exit 1 ;; esac
 	[ "$(id -u)" -ne 0 ] || die "Run this as your normal user, not root. It uses sudo only when needed."
 	if [ "$cmd" = setup ]; then setup; return; fi
 	load_settings
@@ -60,6 +60,7 @@ main() {
 			say "Done. Join from the L4D2 console with:  connect <server address>:$PORT"
 			;;
 		settings) need_installed; build_own_plugins; write_settings; refresh_page; apply_autostart; restart_if_running ;;
+		zombies)  need_installed; write_zombies ;;   # used by the control page
 		maps)
 			need_installed
 			[ -n "$WORKSHOP" ] || die "Set WORKSHOP in settings.conf first"

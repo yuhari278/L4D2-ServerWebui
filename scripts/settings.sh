@@ -8,6 +8,7 @@ load_settings() {   # [file]
 	. "$conf"
 	# Defaults for settings.conf files from before these existed.
 	DEAD_ZOMBIES="${DEAD_ZOMBIES:-fade}" WORKSHOP="${WORKSHOP:-}" SERVER_ADDRESS="${SERVER_ADDRESS:-}" WEB_PORT="${WEB_PORT:-8080}" INVITE_FOLDER="${INVITE_FOLDER:-}"
+	ZOMBIE_MODE="${ZOMBIE_MODE:-auto}" ZOMBIE_PERCENT="${ZOMBIE_PERCENT:-100}"
 	CHALLENGE="${CHALLENGE:-full}" AUTOSTART="${AUTOSTART:-no}" STOP_WHEN_EMPTY="${STOP_WHEN_EMPTY:-30}"
 	local v
 	for v in "$SERVER_NAME" "$SERVER_PASSWORD"; do
@@ -35,6 +36,12 @@ load_settings() {   # [file]
 	case "$CHALLENGE" in
 		off) EXTRA_PERCENT=0 ;; light) EXTRA_PERCENT=12.5 ;; full) EXTRA_PERCENT=25 ;;
 		*) die "CHALLENGE must be full, light or off" ;;
+	esac
+	[[ "$ZOMBIE_PERCENT" =~ ^[1-9][0-9]{1,2}$ ]] && [ "$ZOMBIE_PERCENT" -ge 50 ] && [ "$ZOMBIE_PERCENT" -le 250 ] \
+		|| die "ZOMBIE_PERCENT must be from 50 to 250"
+	case "$ZOMBIE_MODE" in
+		auto) MANUAL_PERCENT=0 ;; manual) MANUAL_PERCENT="$ZOMBIE_PERCENT" ;;
+		*) die "ZOMBIE_MODE must be auto or manual" ;;
 	esac
 	local links; read -ra links <<<"${WORKSHOP//$'\n'/ }"
 	for v in "${links[@]}"; do

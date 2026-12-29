@@ -101,6 +101,13 @@ nav a[aria-current] { color: var(--chalk); border-color: var(--chalk) }
 #settings-form h2 { margin-bottom: .25rem }
 #settings-form label, .line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 24rem); gap: .4rem 2rem; align-items: center; min-height: 2.75rem }
 .line button { justify-self: start }
+.line > .toggle { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--edge); border-radius: 2px }
+#settings-form .toggle label { display: grid; grid-template-columns: 1fr; min-height: 2.6rem; place-items: center; cursor: pointer; font-weight: 600; color: var(--dim) }
+.toggle label:hover { color: var(--chalk) }
+#settings-form .toggle label:has(:checked) { background: var(--chalk); color: var(--deep) }
+.toggle label:has(:focus-visible) { outline: 3px solid var(--hurt); outline-offset: 2px }
+input[type=range] { width: 100%; height: 2.75rem; margin: 0; accent-color: var(--chalk); cursor: pointer }
+output { font-weight: 600; margin-left: .35rem }
 #save-bar { position: sticky; bottom: var(--hud, 5rem); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; background: var(--wall); padding: .75rem 0 }
 
 /* ----- console ----- */

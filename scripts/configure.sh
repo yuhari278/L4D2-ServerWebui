@@ -1,6 +1,12 @@
 # shellcheck shell=bash
 # Turns settings.conf into the game's own config files. Loaded by l4d2.sh.
 
+# How many zombies there are. The control page can load this file without a restart.
+write_zombies() {
+	printf '%s\nl4d2_challenge_percent "%s"\nl4d2_challenge_manual "%s"\n' "// Written by l4d2.sh" \
+		"$EXTRA_PERCENT" "$MANUAL_PERCENT" > "$GAME/cfg/sourcemod/l4d2_challenge.cfg"
+}
+
 write_settings() {
 	say "Writing server configuration"
 	local cfg="$GAME/cfg/server.cfg" mark="// Written by l4d2.sh"
@@ -48,7 +54,7 @@ l4d_multislots_firstweapon "18"
 CFG
 
 	printf '%s\nl4d2_clear_bodies "%s"\n' "$mark" "$BODY_MODE" > "$GAME/cfg/sourcemod/l4d2_clear_bodies.cfg"
-	printf '%s\nl4d2_challenge_percent "%s"\n' "$mark" "$EXTRA_PERCENT" > "$GAME/cfg/sourcemod/l4d2_challenge.cfg"
+	write_zombies
 
 	local pw_cfg="$GAME/cfg/sourcemod/l4d2_password.cfg"
 	local pw_text; pw_text="$(printf '%s\nl4d2_join_password "%s"' "$mark" "$SERVER_PASSWORD")"

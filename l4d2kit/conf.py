@@ -17,12 +17,14 @@ RULES = {
     "START_MAP": (r"[A-Za-z0-9_-]{1,64}", "Pick a first map from the list"),
     "DEAD_ZOMBIES": ("fade|vanish|normal", "Pick what happens to dead zombies from the list"),
     "CHALLENGE": ("full|light|off", "Pick a group challenge from the list"),
+    "ZOMBIE_MODE": ("auto|manual", "Pick automatic or manual zombies"),
+    "ZOMBIE_PERCENT": (r"50|75|100|125|150|175|200|225|250", "Pick an amount of zombies from 50% to 250%"),
     "STOP_WHEN_EMPTY": (r"0|[1-9][0-9]{0,3}", "Pick when to stop from the list"),
     "ADMIN_STEAM_ID": (r"(STEAM_[01]:[01]:[0-9]{1,12})?", "A Steam ID looks like STEAM_1:0:12345678"),
     "WORKSHOP": (rf"({ITEM}( {ITEM}){{0,49}})?", "Paste Steam Workshop links, one per line (up to 50)"),
     "SERVER_ADDRESS": (r"[A-Za-z0-9.-]{0,253}", "Enter an IP address or domain name, without the port"),
 }
-NUMBERS = {"MAX_PLAYERS", "STOP_WHEN_EMPTY"}
+NUMBERS = {"MAX_PLAYERS", "ZOMBIE_PERCENT", "STOP_WHEN_EMPTY"}
 
 
 class UserError(Exception):
@@ -38,6 +40,8 @@ def read_conf():
     values = {k: found.get(k, "") for k in RULES}
     values["DEAD_ZOMBIES"] = values["DEAD_ZOMBIES"] or "fade"
     values["CHALLENGE"] = values["CHALLENGE"] or "full"
+    values["ZOMBIE_MODE"] = values["ZOMBIE_MODE"] or "auto"
+    values["ZOMBIE_PERCENT"] = values["ZOMBIE_PERCENT"] or "100"
     values["STOP_WHEN_EMPTY"] = values["STOP_WHEN_EMPTY"] or "30"
     return text, values, int(found.get("PORT") or 27015)
 
