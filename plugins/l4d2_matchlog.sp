@@ -46,6 +46,7 @@ StringMap g_stats;           // "Steam ID, tab, what" -> amount
 StringMap g_weapons;         // "Steam ID, tab, weapon" -> kills
 char g_weaponName[64][32];   // learned from the shots, because a zombie's death only gives a number
 int g_hitTick[MAXPLAYERS + 1];
+int g_burnTick[MAXPLAYERS + 1];
 float g_savedAt[MAXPLAYERS + 1];
 bool g_wasDown[MAXPLAYERS + 1];
 int g_started;               // 0 = nothing to write
@@ -194,7 +195,7 @@ void Add(int client, int what, int amount = 1)
 // Adds to one of the lists that only hold what really happened.
 void Count(StringMap list, int client, const char[] what, int amount = 1)
 {
-	int i = g_started && amount > 0 ? Find(client) : -1;
+	int i = g_started && amount > 0 && IsSurvivor(client) ? Find(client) : -1;
 	if (i == -1)
 		return;
 	Person p;
@@ -213,7 +214,12 @@ void Stat(int client, const char[] what, int amount = 1)
 
 void Kill(int client, const char[] weapon, bool headshot)
 {
-	Count(g_weapons, client, weapon[0] ? weapon : "other");
+	if (StrEqual(weapon, "dual_pistols"))
+		Count(g_weapons, client, "pistol");
+	else if (StrEqual(weapon, "entityflame"))
+		Count(g_weapons, client, "inferno");
+	else
+		Count(g_weapons, client, weapon[0] && !StrEqual(weapon, "player") ? weapon : "other");
 	if (headshot)
 		Stat(client, "headshots");
 }
@@ -340,7 +346,12 @@ void Event_Zombie(Event event, const char[] name, bool dontBroadcast)
 {
 	int attacker = User(event, "attacker"), weapon = event.GetInt("weapon_id");
 	Add(attacker, Person::zombies);
-	Kill(attacker, weapon > 0 && weapon < sizeof(g_weaponName) ? g_weaponName[weapon] : "", event.GetBool("headshot"));
+	if (event.GetBool("blast"))
+		Kill(attacker, "explosion", false);
+	else if (attacker > 0 && g_burnTick[attacker] == GetGameTickCount())
+		Kill(attacker, "inferno", false);
+	else
+		Kill(attacker, weapon > 0 && weapon < sizeof(g_weaponName) ? g_weaponName[weapon] : "", event.GetBool("headshot"));
 }
 
 // One shot counts as one hit, also when it goes through several zombies or is made of many pellets.
@@ -376,6 +387,8 @@ void Event_ZombieHurt(Event event, const char[] name, bool dontBroadcast)
 	if (!IsSurvivor(attacker))
 		return;
 	BulletHit(attacker, event.GetInt("type"));
+	if (event.GetInt("type") & DMG_BURN)
+		g_burnTick[attacker] = GetGameTickCount();
 	char class[16];
 	if (IsValidEntity(zombie) && GetEntityClassname(zombie, class, sizeof(class)) && StrEqual(class, "witch"))
 		Stat(attacker, "witch_damage", event.GetInt("amount"));

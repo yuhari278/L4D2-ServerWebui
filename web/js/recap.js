@@ -26,7 +26,7 @@ const STATS = {
 const WEAPONS = { smg: "Uzi", smg_silenced: "Silenced SMG", smg_mp5: "MP5", pumpshotgun: "Pump shotgun", shotgun_chrome: "Chrome shotgun",
   autoshotgun: "Auto shotgun", shotgun_spas: "Combat shotgun", rifle: "M16", rifle_ak47: "AK-47", rifle_desert: "Combat rifle",
   rifle_sg552: "SG 552", rifle_m60: "M60", sniper_military: "Military sniper", sniper_awp: "AWP", sniper_scout: "Scout",
-  pistol_magnum: "Magnum", melee: "Melee weapon", inferno: "Fire", entityflame: "Fire" };
+  pistol_magnum: "Magnum", melee: "Melee weapon", inferno: "Fire", explosion: "Explosions" };
 const ENOUGH_SHOTS = 100;   // fewer than this says nothing about someone's aim
 const weaponName = w => WEAPONS[w] || w[0].toUpperCase() + w.slice(1).replaceAll("_", " ");
 const time = s => s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
