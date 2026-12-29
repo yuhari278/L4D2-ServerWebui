@@ -84,6 +84,8 @@ CFG
 	cat > "$INSTALL_DIR/start-l4d2.sh" <<RUN
 #!/usr/bin/env bash
 cd "$INSTALL_DIR" || exit 1
+# While the game is off, the control page answers on this port. Wait until it has let go.
+for _ in {1..80}; do [ -n "\$(ss -Hlun "sport = :$PORT")" ] || break; sleep 0.1; done
 exec ./srcds_run -game left4dead2 -console -usercon -norestart -ip 0.0.0.0 -port $PORT +precache_all_survivors 1 +sv_gametypes $GAME_MODE +map $START_MAP $GAME_MODE
 RUN
 	chmod +x "$INSTALL_DIR/start-l4d2.sh"

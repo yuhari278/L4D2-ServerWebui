@@ -23,6 +23,7 @@ RULES = {
     "MAP_VOTE": ("on|off", "Pick on or off for map votes"),
     "MATCH_LOG": ("on|off", "Pick on or off for the monthly recap"),
     "STOP_WHEN_EMPTY": (r"0|[1-9][0-9]{0,3}", "Pick when to stop from the list"),
+    "WAKE_ON_JOIN": ("on|off", "Pick on or off for turning on when someone joins"),
     "ADMIN_STEAM_ID": (r"(STEAM_[01]:[01]:[0-9]{1,12})?", "A Steam ID looks like STEAM_1:0:12345678"),
     "WORKSHOP": (rf"({ITEM}( {ITEM}){{0,49}})?", "Paste Steam Workshop links, one per line (up to 50)"),
     "SERVER_ADDRESS": (r"[A-Za-z0-9.-]{0,253}", "Enter an IP address or domain name, without the port"),
@@ -49,6 +50,7 @@ def read_conf():
     values["MAP_VOTE"] = values["MAP_VOTE"] or "on"
     values["MATCH_LOG"] = values["MATCH_LOG"] or "on"
     values["STOP_WHEN_EMPTY"] = values["STOP_WHEN_EMPTY"] or "30"
+    values["WAKE_ON_JOIN"] = values["WAKE_ON_JOIN"] or "on"
     return text, values, int(found.get("PORT") or 27015)
 
 

@@ -21,7 +21,7 @@ Usage: ./l4d2.sh <command>
   settings   apply changes made in settings.conf (restarts the server if it is on)
   update     update the game and plugins (saves a copy of the plugins first)
   plugins    reinstall only the plugins (saves a copy first)
-  restore    go back to the last saved copy of the plugins
+  restore    go back to the last saved copy of the plugins (shows what changes and asks first)
   maps       download or update your Workshop maps (restarts the server if it is on)
   invite     create invite.html, a page with buttons for your friends
   web        turn on the web control page and show its address and password
@@ -39,12 +39,13 @@ main() {
 	if [ "$cmd" = setup ]; then setup; return; fi
 	load_settings
 	TMP="$(mktemp -d)"
+	case "$cmd" in install|update|plugins|restore|settings|maps) hold_lock ;; esac
 	case "$cmd" in
 		install|update)
 			echo "Enter your sudo password if asked. You won't be asked again during the download."
 			sudo -v || die "sudo is needed to install"
 			# Renew sudo while the long download runs. Stops when this script does.
-			( while kill -0 $$ 2>/dev/null && sudo -n true 2>/dev/null; do sleep 50; done ) >/dev/null 2>&1 &
+			( while kill -0 $$ 2>/dev/null && sudo -n true 2>/dev/null; do sleep 50; done ) >/dev/null 2>&1 9>&- &
 			KEEPALIVE=$!
 			if [ "$cmd" = update ]; then need_installed; else install_packages; fi
 			fetch_mods; save_backup
@@ -73,7 +74,7 @@ main() {
 			put_mods; write_settings
 			if [ "$was_on" = 1 ]; then sudo systemctl start "$SERVICE"; echo "Server started."; fi
 			;;
-		restore)  need_installed; restore_backup "${2:-}" ;;
+		restore)  need_installed; restore_backup "${@:2}" ;;
 		live)     need_installed; write_live ;;   # used by the control page
 		maps)
 			need_installed

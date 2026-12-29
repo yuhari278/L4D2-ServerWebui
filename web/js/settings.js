@@ -5,9 +5,9 @@ import { $, act, ask, copy, el, note, submit } from "./ui.js";
 
 // The same lists as in l4d2kit/api.py.
 const LIVE = ["ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE", "SPECIALS", "MAP_VOTE", "MATCH_LOG"];   // changed in the running game
-const NO_RESTART = ["SERVER_ADDRESS", "STOP_WHEN_EMPTY", ...LIVE];
+const NO_RESTART = ["SERVER_ADDRESS", "STOP_WHEN_EMPTY", "WAKE_ON_JOIN", ...LIVE];
 const form = $("settings-form");
-const changed = () => [...new FormData(form)].filter(([k, v]) => v !== store.settings[k]);
+export const changed = () => [...new FormData(form)].filter(([k, v]) => v !== store.settings[k]);
 const restarts = () => store.game.power !== "off" && changed().some(([k]) => !NO_RESTART.includes(k));
 
 export function setup(refresh) {

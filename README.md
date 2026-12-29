@@ -13,7 +13,8 @@ Run your own Left 4 Dead 2 co-op server for up to 8 friends (or 16), and control
 - **Monthly recap:** who shot their friends the most, who saved everyone, and every match you played.
 - **Clean floors:** dead zombies fade out for everyone. Players install nothing.
 - **Private:** new friends type the password in chat once, and the server remembers them.
-- **Sleeps when empty:** it stops by itself after 30 minutes with nobody playing.
+- **Sleeps when empty, wakes on join:** it stops after 30 minutes with nobody playing, and turns on again when a
+  friend clicks Join.
 - **Safe to update:** the page says when a game update is out, plugin versions are fixed, and one command puts the
   old plugins back.
 
@@ -51,7 +52,7 @@ your router, inviting friends and fixing common problems.
 | `./l4d2.sh maps` | Download or update your Workshop maps |
 | `./l4d2.sh invite` | Create the page for your friends |
 | `./l4d2.sh update` | Update after a game update. Saves a copy of the plugins first |
-| `./l4d2.sh restore` | Go back to the last saved copy of the plugins |
+| `./l4d2.sh restore` | Go back to the last saved copy of the plugins. Shows what changes and asks first |
 | `./l4d2.sh plugins` | Reinstall only the plugins |
 | `./l4d2.sh check` | Check that everything works |
 | `./l4d2.sh logs` | Show live output |
@@ -102,6 +103,9 @@ the **Recap** page, where one button copies it as text for your group chat. Turn
   them. **If you upload this folder another way, leave them out.**
 - The recap keeps names and Steam IDs in `left4dead2/addons/sourcemod/data/l4d2_matches` on your server. Only people
   with the control page's password can see it. Delete a month's file to forget it.
+- While the game is off, the control page answers on the game's own port, UDP 27015, so a friend can turn it on by
+  joining. It only says what the server is called, and it can only start the game. Turn it off with
+  `WAKE_ON_JOIN="off"`.
 - Copies made before an update are in the `backups` folder of the game server. They hold passwords, so only your
   user can read them.
 - The control page asks Steam a few times a day whether the game has an update. It sends only the game's version.

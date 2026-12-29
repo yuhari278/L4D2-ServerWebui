@@ -7,16 +7,20 @@ from .campaigns import Library
 from .conf import HERE, SCRIPT, UserError, change_conf, read_conf, write_conf
 from .invite import numeric
 from .jobs import Job
+from .reload import Reload
 from .updates import Updates
+from .wake import Wake
 from .web import SESSION_SECONDS
 
 # Changing these doesn't need a restart of the game.
-NO_RESTART = {"WORKSHOP", "SERVER_ADDRESS", "STOP_WHEN_EMPTY"}
+NO_RESTART = {"WORKSHOP", "SERVER_ADDRESS", "STOP_WHEN_EMPTY", "WAKE_ON_JOIN"}
 # These are loaded into the running game straight away.
 LIVE = {"ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE", "SPECIALS", "MAP_VOTE", "MATCH_LOG"}
 
 jobs, launcher = Job(), game.Launcher()
 idle, library, updates = game.Idle(jobs), None, Updates()
+wake = Wake(on_wake=idle.reset)
+reload = Reload(may_restart=lambda: not jobs.info["running"] and not launcher.target)
 with open(os.path.join(HERE, "VERSION"), encoding="utf-8") as f:
     KIT = f.read().strip()
 
@@ -28,6 +32,8 @@ def start(install):
     threading.Thread(target=idle.watch, daemon=True).start()
     threading.Thread(target=watch_address, daemon=True).start()
     threading.Thread(target=updates.watch, args=(install,), daemon=True).start()
+    threading.Thread(target=wake.watch, daemon=True).start()
+    threading.Thread(target=reload.watch, daemon=True).start()
 
 
 # ----- login -----
@@ -48,7 +54,8 @@ def logout(h):
 def state(h):
     conf = read_conf()[1]
     h.reply(200, {**game.game_state(), "name": conf["SERVER_NAME"], "slots": int(conf["MAX_PLAYERS"] or 8),
-                  "next": launcher.target, "job": jobs.info, "kit": KIT, **updates.state(game.install),
+                  "next": launcher.target, "job": jobs.info, "kit": KIT, "build": reload.build,
+                  "wakes": wake.listening, **updates.state(game.install),
                   "stops_in": idle.minutes_left(int(conf["STOP_WHEN_EMPTY"]), time.monotonic())})
 
 

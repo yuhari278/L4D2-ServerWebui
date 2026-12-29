@@ -9,7 +9,7 @@ load_settings() {   # [file]
 	# Defaults for settings.conf files from before these existed.
 	DEAD_ZOMBIES="${DEAD_ZOMBIES:-fade}" WORKSHOP="${WORKSHOP:-}" SERVER_ADDRESS="${SERVER_ADDRESS:-}" WEB_PORT="${WEB_PORT:-8080}" INVITE_FOLDER="${INVITE_FOLDER:-}"
 	ZOMBIE_MODE="${ZOMBIE_MODE:-auto}" ZOMBIE_PERCENT="${ZOMBIE_PERCENT:-100}" SPECIALS="${SPECIALS:-auto}" MAP_VOTE="${MAP_VOTE:-on}" MATCH_LOG="${MATCH_LOG:-on}"
-	CHALLENGE="${CHALLENGE:-full}" AUTOSTART="${AUTOSTART:-no}" STOP_WHEN_EMPTY="${STOP_WHEN_EMPTY:-30}"
+	CHALLENGE="${CHALLENGE:-full}" AUTOSTART="${AUTOSTART:-no}" STOP_WHEN_EMPTY="${STOP_WHEN_EMPTY:-30}" WAKE_ON_JOIN="${WAKE_ON_JOIN:-on}"
 	local v
 	for v in "$SERVER_NAME" "$SERVER_PASSWORD"; do
 		case "$v" in *[\"\;]*|*$'\n'*) die "Server name and password can't contain \" or ;" ;; esac
@@ -27,6 +27,7 @@ load_settings() {   # [file]
 		&& [ "$WEB_PORT" != "$PORT" ] || die "WEB_PORT must be from 1024 to 65535 and different from PORT"
 	[[ "$AUTOSTART" =~ ^(yes|no)$ ]] || die "AUTOSTART must be yes or no"
 	[[ "$STOP_WHEN_EMPTY" =~ ^(0|[1-9][0-9]{0,3})$ ]] || die "STOP_WHEN_EMPTY must be a number of minutes, or 0"
+	[[ "$WAKE_ON_JOIN" =~ ^(on|off)$ ]] || die "WAKE_ON_JOIN must be on or off"
 	[[ -z "$ADMIN_STEAM_ID" || "$ADMIN_STEAM_ID" =~ ^STEAM_[01]:[01]:[0-9]+$ ]] \
 		|| die "ADMIN_STEAM_ID should look like STEAM_1:0:12345678"
 	case "$DEAD_ZOMBIES" in

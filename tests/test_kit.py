@@ -1,10 +1,11 @@
 """Checks the kit without the game. Run with:  python3 -m unittest discover tests"""
-import io, json, os, re, shutil, struct, subprocess, sys, tempfile, unittest
+import fcntl, io, json, os, re, shutil, socket, struct, subprocess, sys, tempfile, unittest
+from unittest import mock
 
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from l4d2kit import api, conf, matches, updates, web
+from l4d2kit import api, conf, game, matches, reload, updates, wake, web
 from l4d2kit.campaigns import OFFICIAL, Library
 
 
@@ -150,6 +151,104 @@ class Updates(Folder):
         self.assertFalse(old.state(self.dir)["update"])
         self.assertFalse(self.ask({"success": True, "up_to_date": True}).state(self.dir)["update"])
         self.assertIsNone(self.ask({"success": False}).state(self.dir)["update"])
+
+
+class WakeOnJoin(Folder):
+    CONF = 'PORT={}\nSERVER_NAME="Test server"\nSTART_MAP="c1m1_hotel"\nMAX_PLAYERS=8\nWAKE_ON_JOIN="{}"\n'
+
+    def setUp(self):
+        super().setUp()
+        self.client = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.client.settimeout(2)
+        self.addCleanup(self.client.close)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("0.0.0.0", 0))
+            self.port = s.getsockname()[1]
+        self.put("left4dead2/steam.inf", "PatchVersion=2.2.4.3\n")
+        self.active, self.power = False, []
+        for target, name, value in ((conf, "CONF", self.put("settings.conf", self.CONF.format(self.port, "on"))),
+                                    (game, "install", self.dir), (wake, "RUNNING", os.path.join(self.dir, "running")),
+                                    (wake, "LOOK", 0.05), (game, "is_active", lambda: self.active),
+                                    (game, "set_power", lambda a: self.power.append(a) or True)):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.wake = wake.Wake()
+        self.addCleanup(self.wake.close)
+
+    def say(self, data):
+        self.client.sendto(data, ("127.0.0.1", self.port))
+        self.wake.step()
+
+    def test_steam_gets_an_answer_but_does_not_wake_it(self):
+        self.wake.step()
+        self.say(wake.INFO)
+        first = self.client.recv(2000)
+        self.assertEqual((first[:5], len(first)), (b"\xff\xff\xff\xffA", 9))
+        self.say(wake.INFO + b"nope")
+        self.assertEqual(self.client.recv(2000), first)
+        self.say(wake.INFO + first[5:])
+        about = self.client.recv(2000)
+        name, level, folder, _, rest = about[6:].split(b"\0", 4)
+        self.assertEqual((name, level, folder), (b"Test server", b"c1m1_hotel", b"left4dead2"))
+        self.assertEqual(struct.unpack("<H", rest[:2])[0], 550)
+        self.assertEqual(self.power, [])
+
+    def test_joining_wakes_it_and_frees_the_port(self):
+        self.wake.step()
+        for noise in (b"", b"hello", wake.HEAD + b"q", wake.HEAD + b"qconnect0x" + b"A" * 90):
+            self.say(noise)
+        self.assertEqual(self.power, [])
+        self.say(wake.HEAD + b"qconnect0x1A2B3C4D\0")
+        self.assertEqual(self.power, ["start"])
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.bind(("0.0.0.0", self.port))
+
+    def test_stays_away_when_it_should(self):
+        self.wake.step()
+        self.assertTrue(self.wake.listening)
+        self.put("running", "")
+        self.wake.step()
+        self.assertFalse(self.wake.listening)
+        os.remove(os.path.join(self.dir, "running"))
+        with open(os.path.join(self.dir, ".busy"), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            self.wake.step()
+            self.assertFalse(self.wake.listening)
+        self.wake.step()
+        self.assertTrue(self.wake.listening)
+        self.wake.asked = -99
+        self.put("settings.conf", self.CONF.format(self.port, "off"))
+        self.wake.step()
+        self.assertFalse(self.wake.listening)
+
+    def test_failed_start_tells_the_player(self):
+        self.wake.step()
+        with mock.patch.object(game, "set_power", lambda a: False), mock.patch("sys.stderr", io.StringIO()):
+            self.say(wake.HEAD + b"qconnect0x1A2B3C4D\0")
+        self.assertTrue(self.client.recv(2000).startswith(b"\xff\xff\xff\xff9The server is off"))
+        self.wake.step()
+        self.assertFalse(self.wake.listening)
+
+
+class SelfRestart(Folder):
+    def test_only_after_a_finished_update_that_works(self):
+        for name in ("webui.py", "VERSION", "l4d2kit", "web"):
+            path = os.path.join(ROOT, name)
+            (shutil.copytree if os.path.isdir(path) else shutil.copy2)(path, os.path.join(self.dir, name))
+        with mock.patch.object(reload, "HERE", self.dir), mock.patch("sys.stderr", io.StringIO()):
+            free = [True]
+            r = reload.Reload(lambda: free[0])
+            self.assertFalse(r.ready())
+            self.put("l4d2kit/game.py", "this is not python")
+            self.assertEqual([r.ready(), r.ready(), r.ready()], [False, False, False])
+            shutil.copy2(os.path.join(ROOT, "l4d2kit/game.py"), os.path.join(self.dir, "l4d2kit/game.py"))
+            self.put("VERSION", "99\n")
+            self.assertFalse(r.ready())   # it may still be copying
+            free[0] = False
+            self.assertFalse(r.ready())   # something is running
+            free[0] = True
+            self.assertTrue(r.ready())
 
 
 class Private(unittest.TestCase):

@@ -66,10 +66,13 @@ def ask_game(command):
 PLAYER = re.compile(r'^#\s*(\d+)\s+(?:\d+\s+)?"(.*)"\s+(?:STEAM_\S+|\[U:\S+\])\s+([\d:]+)\s+(\d+)', re.M)
 
 
+def is_active():
+    return subprocess.run(["systemctl", "is-active", "--quiet", SERVICE]).returncode == 0
+
+
 def game_state():
-    active = subprocess.run(["systemctl", "is-active", "--quiet", SERVICE]).returncode == 0
     state = {"power": "off", "map": "", "players": []}
-    if not active:
+    if not is_active():
         return state
     state["power"] = "starting"
     try:

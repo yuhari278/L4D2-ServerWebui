@@ -24,6 +24,13 @@ get_exact() {
 	echo "$3  $2" | sha256sum -c --quiet - || die "This download is damaged or was changed: $1"
 }
 
+# Only one command at a time may change the game's files. The control page won't start the game meanwhile.
+hold_lock() {
+	mkdir -p "$INSTALL_DIR"
+	exec 9>"$INSTALL_DIR/.busy"
+	flock -w 30 9 || die "Another ./l4d2.sh command is still working. Try again when it's done."
+}
+
 # Writes a random password to a file only you can read.
 make_secret() { (umask 077; head -c 15 /dev/urandom | base64 | tr '+/' 'xy' > "$1"); }
 

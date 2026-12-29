@@ -136,6 +136,9 @@ Pick a campaign on the **Play** page and click the button below its chapters. If
 it on too, which takes about a minute. It stops by itself after 30 minutes with nobody playing. Change that
 under **Settings**.
 
+When it's off, friends can still join: the server turns on by itself, and the game keeps trying until it's ready.
+This works as long as the control page is on.
+
 The **Recap** page shows who shot their friends the most this month. **Copy recap** gives you the text to paste in
 your group chat.
 
@@ -155,6 +158,7 @@ Start with this. It says what's wrong:
 | Friends can't connect, but you can | Check the router rule: **UDP** 27015, to the server's local address. Then check the public address in Settings. |
 | You can't connect at home with the public address | Many routers don't allow that. Use the local address at home. |
 | The Join button does nothing | Refresh the invite page. If it still does nothing, use the second link at the bottom of the page. |
+| Steam says "app id specified by server is invalid" | The server is off or can't be reached. Start it on the **Play** page, and check that **Turn on when someone joins** is on under Settings. |
 | "Missing map" | That player doesn't have the map yet. They subscribe to it, then wait at the main menu until it finishes downloading. |
 | A player can't move | They still have to press **Y** and type the password. |
 | A fifth player can't get in | Everyone must join with the invite page or `connect`, not through a lobby. |
@@ -173,14 +177,16 @@ The control page tells you when a Left 4 Dead 2 update is out. Then run:
 ```
 
 It saves a copy of the plugins and their settings first, and keeps the last three. If something is wrong
-afterwards, this puts the plugins back. The game itself stays updated:
+afterwards, this shows what would change and puts the plugins back if you type `yes`. The game itself stays
+updated:
 
 ```bash
 ./l4d2.sh restore
 ```
 
 To use a newer version of this kit, replace its files but keep your `settings.conf`, `invite-link.txt` and
-`invite.html`. Then run `./l4d2.sh plugins` and `./l4d2.sh web`.
+`invite.html`. Then run `./l4d2.sh plugins`. The control page restarts
+by itself a few seconds after its files change, so you may have to log in again.
 
 To stop using it, turn off the page and the game server:
 

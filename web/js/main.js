@@ -10,7 +10,7 @@ import { store, interrupts, placeName } from "./store.js";
 import { $, act, ask, submit } from "./ui.js";
 
 const VIEWS = ["play", "maps", "recap", "settings", "console"];
-let poll, lastJob = "", closedJob = 0;
+let build, poll, lastJob = "", closedJob = 0;
 
 function route() {
   const view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "play";
@@ -25,7 +25,7 @@ function route() {
 
 function status() {
   const { power, map, next, players, stops_in: left } = store.game;
-  if (power === "off") return "Off";
+  if (power === "off") return store.game.wakes ? "Off. It turns on when someone joins." : "Off";
   if (power === "starting") return next ? `Starting, then ${placeName(next)}` : "Starting. This can take a minute.";
   if (next && next !== map) return `Moving to ${placeName(next)}`;
   const idle = players.length || left == null ? "" : left < 1 ? ". Nobody is on, so it stops within a minute." : `. Nobody is on, so it stops in ${left} min.`;
@@ -64,6 +64,9 @@ async function loadCampaigns() {
 async function refresh() {
   clearTimeout(poll);
   await act(null, async () => { store.game = await api("/api/state"); render() });
+  // The page was updated on the server. Load the new one, but never lose changes that aren't saved.
+  if (build && store.game.build !== build && !settings.changed().length) return location.reload();
+  build ??= store.game.build;
   const busy = store.game.job?.running || store.game.power === "starting" || store.game.next;
   if (!$("app").hidden && !document.hidden) poll = setTimeout(refresh, busy ? 2000 : 8000);
 }

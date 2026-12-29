@@ -1,5 +1,12 @@
 # Changes
 
+## 0.10.0
+
+- Joining turns the server on when it's off
+- `./l4d2.sh restore` shows what changes and asks before it does anything
+- The control page restarts by itself after its files are updated
+- Only one command at a time can change the game's files
+
 ## 0.9.0
 
 The first version. It becomes 1.0.0 after a full install on a clean machine and more real matches.

@@ -21,14 +21,42 @@ save_backup() {
 	while [ "${#all[@]}" -gt "$KEEP_BACKUPS" ]; do rm -f -- "${all[0]}"; all=("${all[@]:1}"); done
 }
 
+# Says which plugins a saved copy would remove, bring back or replace.
+describe_restore() {   # <plugins folder in the copy> <file>
+	local f name back="" gone="" other=""
+	for f in "$1"/*.smx; do
+		name="$(basename "$f" .smx)"
+		if [ ! -e "$SM/plugins/$name.smx" ]; then back+=" $name"
+		elif ! cmp -s "$f" "$SM/plugins/$name.smx"; then other+=" $name"; fi
+	done
+	for f in "$SM"/plugins/*.smx; do
+		name="$(basename "$f" .smx)"
+		[ -e "$1/$name.smx" ] || gone+=" $name"
+	done
+	name="$(basename "$2" .tar.gz)"
+	say "The copy saved on ${name:0:10} at ${name:11:2}:${name:13:2}"
+	if [ -n "$gone" ]; then echo "Plugins you will LOSE:   $gone"; fi
+	if [ -n "$back" ]; then echo "Plugins that come back:  $back"; fi
+	if [ -n "$other" ]; then echo "Replaced by its own copy:$other"; fi
+	if [ -z "$gone$back" ]; then echo "You keep the same set of plugins."; fi
+	echo "The plugins' settings go back too."
+}
+
 # Puts the plugins and their settings back. settings.conf, the maps and the game stay as they are.
-restore_backup() {   # [file]
-	local all=("$INSTALL_DIR"/backups/[0-9]*.tar.gz) file new d keep
+restore_backup() {   # [--yes] [file]
+	local all=("$INSTALL_DIR"/backups/[0-9]*.tar.gz) file new d keep sure=no
+	if [ "${1:-}" = --yes ]; then sure=yes; shift; fi
 	file="${1:-${all[-1]}}"
 	[ -f "$file" ] || die "There is no saved copy yet. One is made before each update."
 	new="$(mktemp -d "$INSTALL_DIR/.restore.XXXXXX")"
 	if ! tar -xzf "$file" -C "$new" || [ ! -d "$new/addons/sourcemod" ] || [ ! -d "$new/cfg" ]; then
 		rm -rf -- "$new"; die "This copy can't be used: $file"
+	fi
+	describe_restore "$new/addons/sourcemod/plugins" "$file"
+	if [ "$sure" = no ]; then
+		local answer=""
+		[ ! -t 0 ] || read -rp "Put this copy back? Type yes to continue: " answer || true
+		if [ "$answer" != yes ]; then rm -rf -- "$new"; echo "Nothing was changed."; return 1; fi
 	fi
 	save_backup   # so this can be undone too
 	local was_on=0
@@ -45,5 +73,5 @@ restore_backup() {   # [file]
 	cp -a "$new/cfg/." "$GAME/cfg/"
 	rm -rf -- "$new"
 	if [ "$was_on" = 1 ]; then sudo systemctl start "$SERVICE"; echo "Server started."; fi
-	echo "Done. To undo this, run ./l4d2.sh restore once more."
+	echo "Done. To undo this, run ./l4d2.sh restore again."
 }

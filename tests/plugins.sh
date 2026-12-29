@@ -23,11 +23,16 @@ echo "Trying a backup and going back to it"
 echo old > "$sm/gamedata/marker.txt"; echo friend > "$sm/data/l4d2_password_friends.txt"
 "$dir/l4d2.sh" plugins > /dev/null
 echo new > "$sm/gamedata/marker.txt"; echo "friend 2" >> "$sm/data/l4d2_password_friends.txt"; touch "$dir/game/left4dead2/addons/map.vpk"
-"$dir/l4d2.sh" restore
+rm "$sm/plugins/l4d2_mapvote.smx"
+if "$dir/l4d2.sh" restore < /dev/null > "$dir/asked"; then echo "It should have asked first"; exit 1; fi
+grep -q "come back: *l4d2_mapvote" "$dir/asked" || { echo "It did not say what changes"; cat "$dir/asked"; exit 1; }
+[ "$(cat "$sm/gamedata/marker.txt")" = new ] || { echo "It changed something without asking"; exit 1; }
+"$dir/l4d2.sh" restore --yes
 [ "$(cat "$sm/gamedata/marker.txt")" = old ] || { echo "The old files did not come back"; exit 1; }
 [ "$(wc -l < "$sm/data/l4d2_password_friends.txt")" = 2 ] || { echo "A new friend was forgotten"; exit 1; }
 [ -e "$dir/game/left4dead2/addons/map.vpk" ] || { echo "A map was lost"; exit 1; }
-"$dir/l4d2.sh" restore > /dev/null
+"$dir/l4d2.sh" restore --yes > "$dir/asked"
+grep -q "LOSE: *l4d2_mapvote" "$dir/asked" || { echo "It did not warn about a plugin that goes away"; exit 1; }
 [ "$(cat "$sm/gamedata/marker.txt")" = new ] || { echo "Going back could not be undone"; exit 1; }
 [ "$(find "$dir/game/backups" -name '*.tar.gz' | wc -l)" -le 3 ] || { echo "Too many backups"; exit 1; }
 [ -z "$(find "$dir/game/backups" -name '*.tar.gz' -perm /077)" ] || { echo "Others can read the backups"; exit 1; }
