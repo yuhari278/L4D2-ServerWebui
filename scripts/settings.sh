@@ -8,7 +8,7 @@ load_settings() {   # [file]
 	. "$conf"
 	# Defaults for settings.conf files from before these existed.
 	DEAD_ZOMBIES="${DEAD_ZOMBIES:-fade}" WORKSHOP="${WORKSHOP:-}" SERVER_ADDRESS="${SERVER_ADDRESS:-}" WEB_PORT="${WEB_PORT:-8080}" INVITE_FOLDER="${INVITE_FOLDER:-}"
-	ZOMBIE_MODE="${ZOMBIE_MODE:-auto}" ZOMBIE_PERCENT="${ZOMBIE_PERCENT:-100}"
+	ZOMBIE_MODE="${ZOMBIE_MODE:-auto}" ZOMBIE_PERCENT="${ZOMBIE_PERCENT:-100}" SPECIALS="${SPECIALS:-auto}" MAP_VOTE="${MAP_VOTE:-on}"
 	CHALLENGE="${CHALLENGE:-full}" AUTOSTART="${AUTOSTART:-no}" STOP_WHEN_EMPTY="${STOP_WHEN_EMPTY:-30}"
 	local v
 	for v in "$SERVER_NAME" "$SERVER_PASSWORD"; do
@@ -43,6 +43,11 @@ load_settings() {   # [file]
 		auto) MANUAL_PERCENT=0 ;; manual) MANUAL_PERCENT="$ZOMBIE_PERCENT" ;;
 		*) die "ZOMBIE_MODE must be auto or manual" ;;
 	esac
+	case "$SPECIALS" in
+		auto) SPECIALS_PERCENT=0 ;; 100|150|200|300) SPECIALS_PERCENT="$SPECIALS" ;;
+		*) die "SPECIALS must be auto, 100, 150, 200 or 300" ;;
+	esac
+	case "$MAP_VOTE" in on) VOTE_MODE=1 ;; off) VOTE_MODE=0 ;; *) die "MAP_VOTE must be on or off" ;; esac
 	local links; read -ra links <<<"${WORKSHOP//$'\n'/ }"
 	for v in "${links[@]}"; do
 		[[ "$v" =~ ^[0-9]+$ || "$v" =~ [?\&]id=[0-9]+ ]] \

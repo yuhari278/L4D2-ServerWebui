@@ -1,10 +1,18 @@
 # shellcheck shell=bash
 # Turns settings.conf into the game's own config files. Loaded by l4d2.sh.
 
-# How many zombies there are. The control page can load this file without a restart.
-write_zombies() {
-	printf '%s\nl4d2_challenge_percent "%s"\nl4d2_challenge_manual "%s"\n' "// Written by l4d2.sh" \
-		"$EXTRA_PERCENT" "$MANUAL_PERCENT" > "$GAME/cfg/sourcemod/l4d2_challenge.cfg"
+# Settings the control page can load into a running game, without a restart.
+write_live() {
+	local mark="// Written by l4d2.sh"
+	printf '%s\nl4d2_challenge_percent "%s"\nl4d2_challenge_manual "%s"\nl4d2_challenge_specials "%s"\n' "$mark" \
+		"$EXTRA_PERCENT" "$MANUAL_PERCENT" "$SPECIALS_PERCENT" > "$GAME/cfg/sourcemod/l4d2_challenge.cfg"
+	printf '%s\nl4d2_mapvote "%s"\n' "$mark" "$VOTE_MODE" > "$GAME/cfg/sourcemod/l4d2_mapvote.cfg"
+}
+
+# The campaigns players can choose with !mapvote.
+write_campaigns() {
+	python3 -I "$HERE/l4d2kit/cli.py" campaigns "$INSTALL_DIR" "$SM/data/l4d2_campaigns.txt" \
+		|| warn "Could not update the list for !mapvote"
 }
 
 write_settings() {
@@ -54,7 +62,8 @@ l4d_multislots_firstweapon "18"
 CFG
 
 	printf '%s\nl4d2_clear_bodies "%s"\n' "$mark" "$BODY_MODE" > "$GAME/cfg/sourcemod/l4d2_clear_bodies.cfg"
-	write_zombies
+	write_live
+	write_campaigns
 
 	local pw_cfg="$GAME/cfg/sourcemod/l4d2_password.cfg"
 	local pw_text; pw_text="$(printf '%s\nl4d2_join_password "%s"' "$mark" "$SERVER_PASSWORD")"

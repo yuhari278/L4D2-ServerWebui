@@ -5,7 +5,8 @@ Run your own Left 4 Dead 2 co-op server for up to 8 friends (or 16), and control
 - **Play:** see each campaign's poster and chapters, pick one, and start it. The server turns on if it's off.
 - **Easy to join:** friends open one page, click to get the maps, and click to join. No files to move.
 - **Custom maps:** paste Steam Workshop links and the server downloads them.
-- **Your kind of hard:** zombies and Tanks grow with the number of players, or stay at an amount you set.
+- **Your kind of hard:** zombies, special infected and Tanks grow with the number of players, or stay at an amount you set.
+- **Vote for the next map:** players type `!mapvote` in chat and pick a campaign together.
 - **Clean floors:** dead zombies fade out for everyone. Players install nothing.
 - **Private:** new friends type the password in chat once, and the server remembers them.
 - **Sleeps when empty:** it stops by itself after 30 minutes with nobody playing.
@@ -66,8 +67,13 @@ Change these on the control page, or in `settings.conf`. Every setting is explai
 | 6 | 45 / 38 | 6000 / 5000 |
 | 8 | 60 / 45 | 8000 / 6000 |
 
-Zombies at once never go above 80, and special infected aren't changed. Some maps set their own limits,
-which win over this.
+Zombies at once never go above 80. Some maps set their own limits, which win over this.
+
+**Special infected** have their own setting, `SPECIALS`. The normal game allows 1 to 3 at once, even for 8
+players. `auto` grows with the group, up to twice as many with 8. You can also pick 100, 150, 200 or 300 percent.
+
+**Map votes:** anyone can type `!mapvote` in chat, or `!mapvote parish`, to vote for another campaign. Turn it
+off with `MAP_VOTE="off"`.
 
 `settings` and `update` rewrite the game's `server.cfg`. Put your own server commands in
 `left4dead2/cfg/custom.cfg`, which is left alone.
@@ -93,7 +99,7 @@ Each part does one job, so you can change one without reading the rest.
 | `webui.py` | Starts the control page |
 | `l4d2kit/` | The control page's server, in Python with nothing to install |
 | `web/` | The control page itself: one HTML file, one CSS file, and a small script for each part in `web/js/` |
-| `plugins/` | Three SourceMod plugins made for this kit: fading bodies, extra challenge, password |
+| `plugins/` | Four SourceMod plugins made for this kit: fading bodies, extra challenge, password, map votes |
 | `docs/` | The setup guide and how to get an invite link |
 
 Some places to start:

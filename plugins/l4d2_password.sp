@@ -38,9 +38,23 @@ public Plugin myinfo =
 	name = "L4D2 Join Password",
 	author = "l4d2-server",
 	description = "Asks new players for a password once and remembers them",
-	version = "2.0",
+	version = "2.1",
 	url = ""
 };
+
+// For the kit's other plugins: has this player still to give the password?
+public APLRes AskPluginLoad2(Handle self, bool late, char[] error, int size)
+{
+	CreateNative("L4D2Password_IsWaiting", Native_IsWaiting);
+	RegPluginLibrary("l4d2_password");
+	return APLRes_Success;
+}
+
+any Native_IsWaiting(Handle plugin, int params)
+{
+	int client = GetNativeCell(1);
+	return client > 0 && client <= MaxClients && g_waiting[client];
+}
 
 public void OnPluginStart()
 {

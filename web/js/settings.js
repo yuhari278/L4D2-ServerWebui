@@ -4,8 +4,8 @@ import { store, interrupts } from "./store.js";
 import { $, act, ask, copy, el, note, submit } from "./ui.js";
 
 // The same lists as in l4d2kit/api.py.
-const ZOMBIES = ["ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE"];   // changed in the running game
-const NO_RESTART = ["SERVER_ADDRESS", "STOP_WHEN_EMPTY", ...ZOMBIES];
+const LIVE = ["ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE", "SPECIALS", "MAP_VOTE"];   // changed in the running game
+const NO_RESTART = ["SERVER_ADDRESS", "STOP_WHEN_EMPTY", ...LIVE];
 const form = $("settings-form");
 const changed = () => [...new FormData(form)].filter(([k, v]) => v !== store.settings[k]);
 const restarts = () => store.game.power !== "off" && changed().some(([k]) => !NO_RESTART.includes(k));
@@ -64,5 +64,5 @@ export function render() {
   const n = changed().length;
   $("save").disabled = !n;
   $("save").textContent = restarts() ? "Save and restart" : "Save";
-  $("save-note").textContent = !n ? "" : restarts() ? "The server restarts to use these changes." : store.game.power === "off" ? "Used the next time the server starts." : changed().some(([k]) => ZOMBIES.includes(k)) ? "Changes the game straight away. Nobody is disconnected." : "No restart needed.";
+  $("save-note").textContent = !n ? "" : restarts() ? "The server restarts to use these changes." : store.game.power === "off" ? "Used the next time the server starts." : changed().some(([k]) => LIVE.includes(k)) ? "Changes the game straight away. Nobody is disconnected." : "No restart needed.";
 }

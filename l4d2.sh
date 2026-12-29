@@ -32,7 +32,7 @@ TXT
 
 main() {
 	local cmd="${1:-}"
-	case "$cmd" in setup|install|settings|zombies|update|maps|invite|web|web-off|check|logs|start|stop|restart) ;; *) usage; exit 1 ;; esac
+	case "$cmd" in setup|install|settings|live|update|maps|invite|web|web-off|check|logs|start|stop|restart) ;; *) usage; exit 1 ;; esac
 	[ "$(id -u)" -ne 0 ] || die "Run this as your normal user, not root. It uses sudo only when needed."
 	if [ "$cmd" = setup ]; then setup; return; fi
 	load_settings
@@ -48,7 +48,7 @@ main() {
 			local was_off=1
 			if systemctl is-active --quiet "$SERVICE"; then was_off=0; sudo systemctl stop "$SERVICE"; fi
 			install_game; install_mods; write_settings; install_service
-			if [ -n "$WORKSHOP" ]; then sync_maps || warn "Some maps did not download. Try again with: ./l4d2.sh maps"; fi
+			if [ -n "$WORKSHOP" ]; then sync_maps || warn "Some maps did not download. Try again with: ./l4d2.sh maps"; write_campaigns; fi
 			sudo systemctl start "$SERVICE"
 			echo "Waiting 45 seconds for the map to load..."; sleep 45
 			check || die "Something needs attention, see above."
@@ -60,13 +60,14 @@ main() {
 			say "Done. Join from the L4D2 console with:  connect <server address>:$PORT"
 			;;
 		settings) need_installed; build_own_plugins; write_settings; refresh_page; apply_autostart; restart_if_running ;;
-		zombies)  need_installed; write_zombies ;;   # used by the control page
+		live)     need_installed; write_live ;;   # used by the control page
 		maps)
 			need_installed
 			[ -n "$WORKSHOP" ] || die "Set WORKSHOP in settings.conf first"
 			local ok=0; sync_maps || ok=$?
 			# 4 means some items failed but the rest are ready to use.
 			if [ "$ok" != 0 ] && [ "$ok" != 4 ]; then die "Maps were not updated"; fi
+			write_campaigns
 			refresh_page
 			restart_if_running
 			;;

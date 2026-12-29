@@ -80,6 +80,9 @@
             <option value="full">Up to twice as many with 8</option><option value="light">Up to 1.5 times as many with 8</option><option value="off">No extra</option></select></label>
         <label id="zombies-manual"><span>Amount <output id="zombies-amount"></output></span>
           <input type="range" name="ZOMBIE_PERCENT" min="50" max="250" step="25"></label>
+        <label><span>Special infected <small>Hunters, Smokers and others alive at once</small></span>
+          <select class="field" name="SPECIALS">
+            <option value="auto">Grow with the group, twice as many with 8</option><option value="100">Normal</option><option value="150">1.5 times normal</option><option value="200">2 times normal</option><option value="300">3 times normal</option></select></label>
         <label>Dead zombies <select class="field" name="DEAD_ZOMBIES">
           <option value="fade">Fade out</option><option value="vanish">Vanish instantly</option><option value="normal">Stay</option></select></label>
       </section>
@@ -98,6 +101,8 @@
       <section>
         <h2>Running</h2>
         <label>First campaign <select class="field" name="START_MAP"></select></label>
+        <label><span>Map votes <small>Players type !mapvote in chat to vote for a campaign</small></span>
+          <select class="field" name="MAP_VOTE"><option value="on">On</option><option value="off">Off</option></select></label>
         <label>Stop when nobody plays <select class="field" name="STOP_WHEN_EMPTY">
           <option value="15">After 15 minutes</option><option value="30">After 30 minutes</option><option value="60">After 1 hour</option><option value="120">After 2 hours</option><option value="0">Never</option></select></label>
         <label><span>Your Steam ID <small>Lets you type !admin in the game. Looks like STEAM_1:0:12345678</small></span>

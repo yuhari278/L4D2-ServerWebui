@@ -95,7 +95,7 @@ check() {
 	else echo "FAIL  server is not running (see: ./l4d2.sh logs)"; bad=1; fi
 	if [ -n "$(ss -Hlun "sport = :$PORT")" ]; then echo "OK    listening on UDP port $PORT"
 	else echo "FAIL  nothing is listening on UDP port $PORT"; bad=1; fi
-	for f in left4dhooks l4d_CreateSurvivorBot l4dmultislots l4d2_clear_bodies l4d2_challenge l4d2_password; do
+	for f in left4dhooks l4d_CreateSurvivorBot l4dmultislots l4d2_clear_bodies l4d2_challenge l4d2_password l4d2_mapvote; do
 		if [ -f "$SM/plugins/$f.smx" ]; then echo "OK    $f is installed"
 		else echo "FAIL  $f is missing"; bad=1; fi
 	done
