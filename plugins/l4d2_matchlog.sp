@@ -11,6 +11,7 @@
 #pragma newdecls required
 
 #include <sourcemod>
+#include <sdkhooks>
 
 #define TEAM_SURVIVOR 2
 #define TEAM_INFECTED 3
@@ -37,6 +38,8 @@ ArrayList g_people;
 StringMap g_hits;            // "attacker victim" -> damage
 int g_started;               // 0 = nothing to write
 char g_map[64];
+int g_healthBefore[MAXPLAYERS + 1];
+ConVar g_decay;
 
 public Plugin myinfo =
 {
@@ -59,12 +62,23 @@ public void OnPluginStart()
 	HookEvent("map_transition", Event_Done, EventHookMode_PostNoCopy);
 	HookEvent("finale_win", Event_Won, EventHookMode_PostNoCopy);
 	HookEvent("mission_lost", Event_Lost, EventHookMode_PostNoCopy);
-	HookEvent("player_hurt", Event_Hurt);
 	HookEvent("player_incapacitated", Event_Down);
 	HookEvent("player_death", Event_Death);
 	HookEvent("infected_death", Event_Zombie);
 	HookEvent("revive_success", Event_Revive);
 	HookEvent("heal_success", Event_Heal);
+	g_decay = FindConVar("pain_pills_decay_rate");
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		if (IsClientInGame(i))
+			OnClientPutInServer(i);
+	}
+}
+
+public void OnClientPutInServer(int client)
+{
+	SDKHook(client, SDKHook_OnTakeDamage, Hook_Damage);
+	SDKHook(client, SDKHook_OnTakeDamagePost, Hook_DamagePost);
 }
 
 public void OnMapStart()
@@ -147,16 +161,25 @@ bool IsFriendlyFire(int attacker, int victim)
 
 // ----- what happened -----
 
-void Event_Hurt(Event event, const char[] name, bool dontBroadcast)
+// Counts the health a friend really lost. The game's own event leaves out the shot that puts someone on
+// the ground, and gives the full power of a shot even if there was little health left.
+Action Hook_Damage(int victim, int &attacker, int &inflictor, float &damage, int &type)
 {
-	int attacker = GetClientOfUserId(event.GetInt("attacker")), victim = GetClientOfUserId(event.GetInt("userid"));
-	int damage = event.GetInt("dmg_health");
-	if (damage < 1 || !g_started || !IsFriendlyFire(attacker, victim))
+	g_healthBefore[victim] = Health(victim);
+	return Plugin_Continue;
+}
+
+void Hook_DamagePost(int victim, int attacker, int inflictor, float damage, int type)
+{
+	if (!g_started || !IsFriendlyFire(attacker, victim))
 		return;
+	int now = Health(victim), lost = g_healthBefore[victim] - now;
+	if (lost < 0)
+		lost = g_healthBefore[victim];   // just went down, and got new health for lying on the ground
 	int from = Find(attacker), to = Find(victim);
-	if (from == -1)
+	if (lost < 1 || from == -1)
 		return;
-	Add(attacker, Person::ffDamage, damage);
+	Add(attacker, Person::ffDamage, lost);
 	Person a, b;
 	char key[56];
 	int before;
@@ -167,7 +190,18 @@ void Event_Hurt(Event event, const char[] name, bool dontBroadcast)
 		b.id = "bot";
 	FormatEx(key, sizeof(key), "%s\t%s", a.id, b.id);
 	g_hits.GetValue(key, before);
-	g_hits.SetValue(key, before + damage);
+	g_hits.SetValue(key, before + lost);
+}
+
+// Health including the temporary part from pills and adrenaline.
+int Health(int client)
+{
+	if (!IsPlayerAlive(client))
+		return 0;
+	float extra = GetEntPropFloat(client, Prop_Send, "m_healthBuffer")
+		- (GetGameTime() - GetEntPropFloat(client, Prop_Send, "m_healthBufferTime")) * g_decay.FloatValue;
+	int health = GetClientHealth(client);
+	return (health > 0 ? health : 0) + (extra > 0.0 ? RoundToFloor(extra) : 0);
 }
 
 void Event_Down(Event event, const char[] name, bool dontBroadcast)
