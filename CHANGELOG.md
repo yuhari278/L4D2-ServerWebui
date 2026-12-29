@@ -1,5 +1,11 @@
 # Changes
 
+## 0.11.0
+
+- The recap keeps everyone's stats: aim, headshots, favourite weapon, each kind of special infected, damage, rescues,
+  items used and more. It starts counting after the update
+- The Maps page warns when part of a split campaign is missing, and map votes leave that campaign out
+
 ## 0.10.0
 
 - Joining turns the server on when it's off

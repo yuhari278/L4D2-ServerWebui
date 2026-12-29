@@ -102,18 +102,37 @@ class Library:
                         pass
                 found = found or {"map": first, "title": title, "tagline": "",
                                   "chapters": [{"map": first, "name": "First chapter"}]}
-                out.append({**found, "title": title, "custom": False})
-            addons = os.path.join(self.install, "left4dead2", "addons")
-            for name in sorted(os.listdir(addons)) if os.path.isdir(addons) else []:
-                archive = self.archive(os.path.join(addons, name)) if name.endswith(".vpk") else None
-                if not archive:
-                    continue
+                out.append({**found, "title": title, "custom": False, "missing": []})
+            files, have, seen = self.addons(), self.game_maps(), set()
+            for _, archive in files:   # a campaign can be split into parts, with its maps spread over several files
+                have.update(archive.maps())
+            for name, archive in files:
                 try:
                     found = [self.describe(m, [archive, *game]) for m in archive.missions()]
                 except READ_ERRORS:
                     continue
-                out += [{**c, "title": c["title"] or name[:-4], "custom": True} for c in found if c]
+                for c in found:
+                    if c and c["map"] not in seen:   # every part may bring the same list of chapters
+                        seen.add(c["map"])
+                        missing = [ch["map"] for ch in c["chapters"] if ch["map"].lower() not in have]
+                        out.append({**c, "title": c["title"] or name[:-4], "custom": True, "missing": missing})
             return out
+
+    def addons(self):
+        """(name, archive) for every add-on that can be read."""
+        folder = os.path.join(self.install, "left4dead2", "addons")
+        names = sorted(n for n in os.listdir(folder) if n.endswith(".vpk")) if os.path.isdir(folder) else []
+        return [(n, a) for n in names if (a := self.archive(os.path.join(folder, n)))]
+
+    def game_maps(self):
+        """Maps that aren't inside an add-on: the game's own, and any copied in by hand."""
+        found = set()
+        for d in GAME_FOLDERS:
+            try:
+                found.update(n[:-4].lower() for n in os.listdir(os.path.join(self.install, d, "maps")) if n.endswith(".bsp"))
+            except OSError:
+                pass
+        return found
 
     @staticmethod
     def mission(archive, name):
@@ -126,6 +145,8 @@ class Library:
         """The list the !mapvote plugin reads. See plugins/l4d2_mapvote.sp."""
         lines = []
         for c in self.list():
+            if c["missing"]:   # nobody could finish it
+                continue
             maps = "," + ",".join(ch["map"] for ch in c["chapters"]) + ","
             lines.append(f"{c['map']}\t{int(c['custom'])}\t{' '.join(c['title'].split())[:60]}\t{maps[:1000]}\n")
         with open(path + ".new", "w", encoding="utf-8") as f:

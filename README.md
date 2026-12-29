@@ -10,7 +10,8 @@ Run your own Left 4 Dead 2 co-op server for up to 8 friends (or 16), and control
 - **Your kind of hard:** zombies, special infected and Tanks grow with the number of players, or stay at an amount you set.
 - **Vote for the next map:** players type `!mapvote` in chat and pick a campaign together. After a finale the
   credits play to the end, then everyone votes for the next campaign.
-- **Monthly recap:** who shot their friends the most, who saved everyone, and every match you played.
+- **Monthly recap:** who shot their friends the most, everyone's stats from headshots to startled Witches, and every
+  match you played.
 - **Clean floors:** dead zombies fade out for everyone. Players install nothing.
 - **Private:** new friends type the password in chat once, and the server remembers them.
 - **Sleeps when empty, wakes on join:** it stops after 30 minutes with nobody playing, and turns on again when a
@@ -86,8 +87,9 @@ finale, the credits and statistics always play to the end. Then everyone gets 25
 instead of going back to the lobby. If nobody picks, the next official campaign starts. Turn both off with
 `MAP_VOTE="off"`.
 
-**Monthly recap:** the server writes down each chapter: who played, how it ended, and the friendly fire. See it on
-the **Recap** page, where one button copies it as text for your group chat. Turn it off with `MATCH_LOG="off"`.
+**Monthly recap:** the server writes down each chapter: who played, how it ended, the friendly fire, and
+everyone's stats. See it on the **Recap** page, where one button copies it as text for your group chat. Turn it off
+with `MATCH_LOG="off"`.
 
 ![The Recap page](docs/images/recap.png)
 

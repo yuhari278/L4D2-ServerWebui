@@ -5,7 +5,7 @@ from unittest import mock
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from l4d2kit import api, conf, game, matches, reload, updates, wake, web
+from l4d2kit import api, conf, game, matches, reload, updates, wake, web, workshop
 from l4d2kit.campaigns import OFFICIAL, Library
 
 
@@ -90,8 +90,24 @@ class Maps(Folder):
     MISSION = '''"mission" { "Name" "Test" "DisplayTitle" "My  Test	Map" "modes" { "coop" {
         "1" { "Map" "tm1_start" "DisplayName" "Start" } "2" { "Map" "tm2_end" "DisplayName" "End" } } } }'''
 
+    def test_campaign_in_parts(self):
+        mission, addons = {"missions/test.txt": self.MISSION.encode()}, "left4dead2/addons/"
+        self.put(addons + "part1.vpk", vpk({**mission, "maps/tm1_start.bsp": b"x"}))
+        found = [c for c in Library(self.dir).list() if c["custom"]]
+        self.assertEqual([(c["title"], c["missing"]) for c in found], [("My  Test	Map".replace("\t", ""), ["tm2_end"])])
+        out = os.path.join(self.dir, "list.txt")
+        Library(self.dir).write(out)
+        with open(out) as f:
+            self.assertNotIn("tm1_start", f.read())   # not in the votes
+        part2 = self.put(addons + "part2.vpk", vpk({**mission, "maps/TM2_End.bsp": b"x"}))
+        found = [c for c in Library(self.dir).list() if c["custom"]]
+        self.assertEqual([c["missing"] for c in found], [[]])   # listed once, and complete
+        self.put(addons + "part2.vpk", vpk({"maps/tm2_end.bsp": b"x"}))
+        self.assertEqual(workshop.describe(part2), ["part of a campaign, with the maps tm2_end"])
+
     def test_list_for_votes(self):
-        self.put("left4dead2/addons/test.vpk", vpk({"missions/test.txt": self.MISSION.encode()}))
+        self.put("left4dead2/addons/test.vpk", vpk({"missions/test.txt": self.MISSION.encode(), "maps/tm1_start.bsp": b"x"}))
+        self.put("left4dead2/maps/tm2_end.bsp", "x")
         out = os.path.join(self.dir, "list.txt")
         Library(self.dir).write(out)
         with open(out) as f:
@@ -119,6 +135,22 @@ player\t22\tBo\t0\t0\t0\t10\t0\t0\t0\t0\t0
 chapter\t4000\tc8m1_apartment\tleft\tNormal\t100
 player\t22\tBo\t0\t0\t0\t1\t0\t0\t0\t0\t0
 player\t33\thalf a line"""
+
+    def test_all_stats(self):
+        chapter = "chapter\t{}\tc8m1_apartment\tdone\tNormal\t900\nplayer\t1\tAnn" + "\t0" * 9 + "\n"
+        self.put(f"{matches.FOLDER}/2026-12.txt", chapter.format(1000) + "stat\t1\tpills\t2\nweapon\t1\trifle\t30\nstat\t9\tpills\t5\n"
+                 + "stat\t1\t<b>\t1\nstat\t1\tpills\nstat\t1\n" + chapter.format(2000) + "stat\t1\tpills\t1\nweapon\t1\tmelee\t4\n")
+        [ann] = matches.recap(self.dir, "2026-12", str)["people"]
+        self.assertEqual((ann["stat"], ann["weapon"], ann["chapters"]), ({"pills": 3}, {"rifle": 30, "melee": 4}, 2))
+
+    def test_page_shows_every_stat(self):
+        plugin, page = text("plugins/l4d2_matchlog.sp"), text("web/js/recap.js")
+        kept = set(re.findall(r'Stat\((?:User\(event, "\w+"\)|\w+), "(\w+)"', plugin)) - {"shots", "hits"}   # these two become the accuracy
+        kinds = re.search(r"kinds\[\]\[\] = \{(.*?)\}", plugin)[1]
+        kept |= set(re.findall(r'"(\w+)"', kinds)) | {"tank_damage", "special_damage"}
+        self.assertGreater(len(kept), 20)
+        for name in kept | set(matches.COUNTS) - {"damage", "downs", "kills"}:
+            self.assertIn(f'["{name}", ', page)
 
     def test_recap(self):
         self.put(f"{matches.FOLDER}/2026-12.txt", self.LOG)

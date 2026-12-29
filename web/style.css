@@ -96,12 +96,13 @@ nav a[aria-current] { color: var(--chalk); border-color: var(--chalk) }
 #installed li:not(.dim) { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 1rem; align-items: center }
 #installed canvas { width: 100%; aspect-ratio: 2 / 1; object-fit: cover }
 #installed b { font-weight: 600 }
+.warn { color: var(--hurt) }
 
 /* ----- recap ----- */
 #view-recap { padding: 1.5rem var(--side) 0; max-width: 62rem }
 #recap-top { display: flex; gap: .5rem; margin-bottom: 1.75rem }
 #month { width: auto; min-width: 12rem }
-#recap-body { display: grid; gap: 2.5rem }
+#recap-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem }
 #recap-title { font-size: clamp(1.75rem, 3.6vw, 2.5rem) }
 #recap-text { margin: .4rem 0 1.4rem }
 table { width: 100%; border-collapse: collapse }
@@ -112,6 +113,15 @@ tbody th { font-weight: 600 }
 #awards { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem 2rem; margin: .8rem 0 0 }
 #awards dt { color: var(--dim) }
 #awards dd { margin: 0; overflow-wrap: anywhere }
+#stats-scroll { overflow-x: auto; margin-top: .8rem }
+#stats th:first-child, #stats thead td { position: sticky; left: 0; background: var(--wall) }
+#stats th:first-child { width: auto; min-width: 11rem }
+#stats td { min-width: 7rem }
+#stats :is(th, td) { padding-block: .3rem }
+#stats thead th { max-width: 11rem; white-space: normal; overflow-wrap: anywhere; vertical-align: bottom; font-weight: 600; color: var(--chalk) }
+#stats tbody th { font-weight: 400; color: var(--dim) }
+#stats .group th:first-child { padding-top: 1.4rem; font-weight: 600; color: var(--chalk) }
+#stats .most { font-weight: 600 }
 #matches { display: grid; gap: 1.25rem; margin-top: .8rem }
 #matches li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem }
 #matches b { font-weight: 600 }

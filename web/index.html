@@ -82,6 +82,9 @@
         </table>
       </section>
       <section><h2>Also this month</h2><dl id="awards"></dl></section>
+      <section><h2>Everyone's stats</h2>
+        <p id="stats-old" class="dim">These matches are from before the server kept all the stats.</p>
+        <div id="stats-scroll" role="region" aria-label="Everyone's stats" tabindex="0"><table id="stats"></table></div></section>
       <section><h2>Matches</h2><ul id="matches"></ul></section>
     </div>
   </main>
@@ -125,7 +128,7 @@
         <label>First campaign <select class="field" name="START_MAP"></select></label>
         <label><span>Map votes <small>With !mapvote in chat, and after the credits of a finale</small></span>
           <select class="field" name="MAP_VOTE"><option value="on">On</option><option value="off">Off</option></select></label>
-        <label><span>Monthly recap <small>Remembers matches and friendly fire, on your server only</small></span>
+        <label><span>Monthly recap <small>Remembers matches and everyone's stats, on your server only</small></span>
           <select class="field" name="MATCH_LOG"><option value="on">On</option><option value="off">Off</option></select></label>
         <label>Stop when nobody plays <select class="field" name="STOP_WHEN_EMPTY">
           <option value="15">After 15 minutes</option><option value="30">After 30 minutes</option><option value="60">After 1 hour</option><option value="120">After 2 hours</option><option value="0">Never</option></select></label>

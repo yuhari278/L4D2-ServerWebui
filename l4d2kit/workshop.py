@@ -1,6 +1,7 @@
 """Downloads Workshop maps to the server."""
 import json, os, re, shutil, struct, sys, urllib.parse, urllib.request
 
+from .campaigns import Library
 from .vpk import Vpk, clean, coop_chapters
 
 API = "https://api.steampowered.com/ISteamRemoteStorage/"
@@ -77,12 +78,15 @@ def download(url, dest, size):
 
 def describe(path):
     lines = []
-    for mission in Vpk(path).missions():
+    archive = Vpk(path)
+    for mission in archive.missions():
         chapters, modes = coop_chapters(mission), mission.get("modes")
         if chapters:
             lines.append(f"co-op, {len(chapters)} chapter(s), start with:  !map {clean(chapters[0]['map'])}")
         elif isinstance(modes, dict) and modes:
             lines.append("no co-op mode (only: " + clean(", ".join(modes)) + ")")
+    if not lines and archive.maps():
+        return ["part of a campaign, with the maps " + clean(", ".join(archive.maps()))]
     return lines or ["no campaign inside (a mod, not a map)"]
 
 
@@ -132,6 +136,9 @@ def sync(links, addons, state_file):
             changed += 1
     with open(state_file, "w") as f:
         json.dump(state, f)
+    for c in Library(os.path.dirname(os.path.dirname(os.path.abspath(addons)))).list():
+        if c["missing"]:
+            print(f"PART MISSING  {c['title']} also needs {', '.join(c['missing'])}. Add the Workshop link that has them.")
     print(f"\n{len(ids)} item(s), {changed} changed, {failed} failed")
     if failed:
         sys.exit(4)

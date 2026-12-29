@@ -28,11 +28,13 @@ def read(install, month):
         try:
             if kind == "chapter":
                 chapters.append({"end": int(v[0]), "map": v[1], "result": v[2], "difficulty": v[3],
-                                 "seconds": int(v[4]), "people": {}, "hits": []})
+                                 "seconds": int(v[4]), "people": {}, "hits": [], "stat": [], "weapon": []})
             elif kind == "player" and chapters:
                 chapters[-1]["people"][v[0]] = (v[1], dict(zip(COUNTS, map(int, v[2:11]), strict=True)))
             elif kind == "hit" and chapters:
                 chapters[-1]["hits"].append((v[0], v[1], int(v[2])))
+            elif kind in ("stat", "weapon") and chapters and re.fullmatch(r"[a-z0-9_]+", v[1]):
+                chapters[-1][kind].append((v[0], v[1], int(v[2])))
         except (IndexError, ValueError):
             continue
     return chapters
@@ -57,10 +59,15 @@ def recap(install, month, campaign_of):
     chapters, people, pairs = read(install, month), {}, {}
     for c in chapters:
         for ident, (name, counts) in c["people"].items():
-            p = people.setdefault(ident, dict.fromkeys(COUNTS, 0))
+            p = people.setdefault(ident, dict.fromkeys(COUNTS, 0) | {"chapters": 0, "stat": {}, "weapon": {}})
             p["name"] = name   # the newest one
+            p["chapters"] += 1
             for k in COUNTS:
                 p[k] += counts[k]
+        for kind in ("stat", "weapon"):
+            for ident, what, amount in c[kind]:
+                if ident in people:
+                    people[ident][kind][what] = people[ident][kind].get(what, 0) + amount
         for attacker, victim, damage in c["hits"]:
             pairs[attacker, victim] = pairs.get((attacker, victim), 0) + damage
     for (attacker, victim), damage in sorted(pairs.items(), key=lambda x: x[1]):

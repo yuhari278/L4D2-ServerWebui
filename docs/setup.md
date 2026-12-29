@@ -127,6 +127,9 @@ Would you rather send a link than a file? See [Send friends a link](invite-link.
 3. Send friends the new invite page. A link always shows the newest one.
 4. Pick the campaign on the **Play** page.
 
+Some campaigns are split into parts. Add the link of every part, or one collection that has them all. The **Maps**
+page tells you if a chapter is missing. Friends need every part too, and the invite page lists them.
+
 Everyone needs the map on their own PC, which is what the buttons on the invite page are for. Only add maps you
 trust.
 

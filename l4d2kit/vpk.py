@@ -42,6 +42,10 @@ class Vpk:
             f.seek(offset + (self.data if inside else 0))
             return head + f.read(min(length, limit))
 
+    def maps(self):
+        """Names of the maps inside."""
+        return [m.group(1) for name in sorted(self.files) if (m := re.fullmatch(r"maps/([^/]+)\.bsp", name))]
+
     def missions(self):
         """Contents of each missions/*.txt as nested dictionaries."""
         for name in sorted(self.files):

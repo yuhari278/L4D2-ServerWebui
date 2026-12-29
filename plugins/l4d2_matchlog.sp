@@ -4,7 +4,9 @@
 //   chapter  time  map  result  difficulty  seconds
 //   player   Steam ID  name  ff damage  ff downs  ff kills  zombies  specials  revives  heals  downs  deaths
 //   hit      attacker's Steam ID  victim's Steam ID, or "bot"  damage
-// ff is friendly fire. The player and hit lines belong to the chapter line above them.
+//   stat     Steam ID  what  amount        such as headshots or pills. Only if there is something to count
+//   weapon   Steam ID  weapon  kills
+// ff is friendly fire. All the other lines belong to the chapter line above them.
 // Results: done (reached the safe room), won (finished the campaign), lost (everyone died), left.
 
 #pragma semicolon 1
@@ -15,6 +17,10 @@
 
 #define TEAM_SURVIVOR 2
 #define TEAM_INFECTED 3
+#define TANK 8
+#define WEAPON_PILLS 15
+#define WEAPON_ADRENALINE 23
+#define PLAY_CHECK 5         // seconds between two looks at who is playing
 #define SHORTEST 20          // seconds. Shorter ones are only written if someone won or lost
 
 enum struct Person
@@ -36,6 +42,12 @@ ConVar g_enabled;
 ConVar g_difficulty;
 ArrayList g_people;
 StringMap g_hits;            // "attacker victim" -> damage
+StringMap g_stats;           // "Steam ID, tab, what" -> amount
+StringMap g_weapons;         // "Steam ID, tab, weapon" -> kills
+char g_weaponName[64][32];   // learned from the shots, because a zombie's death only gives a number
+int g_hitTick[MAXPLAYERS + 1];
+float g_savedAt[MAXPLAYERS + 1];
+bool g_wasDown[MAXPLAYERS + 1];
 int g_started;               // 0 = nothing to write
 char g_map[64];
 int g_healthBefore[MAXPLAYERS + 1];
@@ -46,7 +58,7 @@ public Plugin myinfo =
 	name = "L4D2 Match Log",
 	author = "l4d2-server",
 	description = "Remembers every chapter for the monthly recap",
-	version = "1.0",
+	version = "1.1",
 	url = ""
 };
 
@@ -57,6 +69,8 @@ public void OnPluginStart()
 	g_difficulty = FindConVar("z_difficulty");
 	g_people = new ArrayList(sizeof(Person));
 	g_hits = new StringMap();
+	g_stats = new StringMap();
+	g_weapons = new StringMap();
 
 	HookEvent("round_start", Event_RoundStart, EventHookMode_PostNoCopy);
 	HookEvent("map_transition", Event_Done, EventHookMode_PostNoCopy);
@@ -67,6 +81,30 @@ public void OnPluginStart()
 	HookEvent("infected_death", Event_Zombie);
 	HookEvent("revive_success", Event_Revive);
 	HookEvent("heal_success", Event_Heal);
+	HookEvent("weapon_fire", Event_Fire);
+	HookEvent("infected_hurt", Event_ZombieHurt);
+	HookEvent("witch_killed", Event_WitchKilled);
+	HookEvent("witch_harasser_set", Event_WitchAngry);
+	HookEvent("player_now_it", Event_Bile);
+	HookEvent("player_ledge_grab", Event_Ledge);
+	HookEvent("tongue_grab", Event_Caught);
+	HookEvent("lunge_pounce", Event_Caught);
+	HookEvent("jockey_ride", Event_Caught);
+	HookEvent("charger_pummel_start", Event_Caught);
+	HookEvent("tongue_pull_stopped", Event_Saved);
+	HookEvent("choke_stopped", Event_Saved);
+	HookEvent("pounce_stopped", Event_Saved);
+	HookEvent("jockey_ride_end", Event_SavedBy);
+	HookEvent("charger_pummel_end", Event_SavedBy);
+	HookEvent("survivor_rescued", Event_Closet);
+	HookEvent("defibrillator_used", Event_Defib);
+	HookEvent("pills_used", Event_Pills);
+	HookEvent("adrenaline_used", Event_Adrenaline);
+	HookEvent("weapon_given", Event_Given);
+	HookEvent("player_shoved", Event_Shove);
+	HookEvent("entity_shoved", Event_Shove);
+	HookEvent("player_jump", Event_Jump);
+	CreateTimer(float(PLAY_CHECK), Timer_Playing, _, TIMER_REPEAT);
 	g_decay = FindConVar("pain_pills_decay_rate");
 	for (int i = 1; i <= MaxClients; i++)
 	{
@@ -102,16 +140,20 @@ void Start()
 {
 	g_people.Clear();
 	g_hits.Clear();
+	g_stats.Clear();
+	g_weapons.Clear();
 	g_started = GetTime();
 }
 
 void Event_Done(Event event, const char[] name, bool dontBroadcast)
 {
+	Survived();
 	Write("done");
 }
 
 void Event_Won(Event event, const char[] name, bool dontBroadcast)
 {
+	Survived();
 	Write("won");
 }
 
@@ -149,9 +191,51 @@ void Add(int client, int what, int amount = 1)
 		g_people.Set(i, g_people.Get(i, what) + amount, what);
 }
 
+// Adds to one of the lists that only hold what really happened.
+void Count(StringMap list, int client, const char[] what, int amount = 1)
+{
+	int i = g_started && amount > 0 ? Find(client) : -1;
+	if (i == -1)
+		return;
+	Person p;
+	char key[64];
+	int before;
+	g_people.GetArray(i, p);
+	FormatEx(key, sizeof(key), "%s\t%s", p.id, what);
+	list.GetValue(key, before);
+	list.SetValue(key, before + amount);
+}
+
+void Stat(int client, const char[] what, int amount = 1)
+{
+	Count(g_stats, client, what, amount);
+}
+
+void Kill(int client, const char[] weapon, bool headshot)
+{
+	Count(g_weapons, client, weapon[0] ? weapon : "other");
+	if (headshot)
+		Stat(client, "headshots");
+}
+
+int User(Event event, const char[] field)
+{
+	return GetClientOfUserId(event.GetInt(field));
+}
+
 bool IsSurvivor(int client)
 {
 	return client > 0 && client <= MaxClients && IsClientInGame(client) && GetClientTeam(client) == TEAM_SURVIVOR;
+}
+
+bool IsInfected(int client)
+{
+	return client > 0 && client <= MaxClients && IsClientInGame(client) && GetClientTeam(client) == TEAM_INFECTED;
+}
+
+bool IsDown(int client)
+{
+	return GetEntProp(client, Prop_Send, "m_isIncapacitated") != 0;
 }
 
 bool IsFriendlyFire(int attacker, int victim)
@@ -166,16 +250,32 @@ bool IsFriendlyFire(int attacker, int victim)
 Action Hook_Damage(int victim, int &attacker, int &inflictor, float &damage, int &type)
 {
 	g_healthBefore[victim] = Health(victim);
+	g_wasDown[victim] = IsDown(victim);
 	return Plugin_Continue;
 }
 
 void Hook_DamagePost(int victim, int attacker, int inflictor, float damage, int type)
 {
-	if (!g_started || !IsFriendlyFire(attacker, victim))
+	if (!g_started)
 		return;
 	int now = Health(victim), lost = g_healthBefore[victim] - now;
 	if (lost < 0)
 		lost = g_healthBefore[victim];   // just went down, and got new health for lying on the ground
+	if (IsInfected(victim))
+	{
+		if (IsSurvivor(attacker) && !g_wasDown[victim])   // a dying Tank counts as down
+		{
+			Stat(attacker, GetEntProp(victim, Prop_Send, "m_zombieClass") == TANK ? "tank_damage" : "special_damage", lost);
+			BulletHit(attacker, type);
+		}
+		return;
+	}
+	if (!IsFriendlyFire(attacker, victim))
+	{
+		if (IsSurvivor(victim) && !IsSurvivor(attacker) && !g_wasDown[victim])
+			Stat(victim, "taken", lost);
+		return;
+	}
 	int from = Find(attacker), to = Find(victim);
 	if (lost < 1 || from == -1)
 		return;
@@ -225,13 +325,164 @@ void Event_Death(Event event, const char[] name, bool dontBroadcast)
 	}
 	else if (victim > 0 && IsClientInGame(victim) && GetClientTeam(victim) == TEAM_INFECTED && IsSurvivor(attacker))
 	{
+		static const char kinds[][] = { "", "smokers", "boomers", "hunters", "spitters", "jockeys", "chargers", "", "tanks" };
+		char weapon[32];
+		int kind = GetEntProp(victim, Prop_Send, "m_zombieClass");
 		Add(attacker, Person::specials);
+		if (kind > 0 && kind < sizeof(kinds) && kinds[kind][0])
+			Stat(attacker, kinds[kind]);
+		event.GetString("weapon", weapon, sizeof(weapon));
+		Kill(attacker, weapon, event.GetBool("headshot"));
 	}
 }
 
 void Event_Zombie(Event event, const char[] name, bool dontBroadcast)
 {
-	Add(GetClientOfUserId(event.GetInt("attacker")), Person::zombies);
+	int attacker = User(event, "attacker"), weapon = event.GetInt("weapon_id");
+	Add(attacker, Person::zombies);
+	Kill(attacker, weapon > 0 && weapon < sizeof(g_weaponName) ? g_weaponName[weapon] : "", event.GetBool("headshot"));
+}
+
+// One shot counts as one hit, also when it goes through several zombies or is made of many pellets.
+void BulletHit(int client, int type)
+{
+	if (!(type & DMG_BULLET) || g_hitTick[client] == GetGameTickCount())
+		return;
+	g_hitTick[client] = GetGameTickCount();
+	Stat(client, "hits");
+}
+
+void Event_Fire(Event event, const char[] name, bool dontBroadcast)
+{
+	char weapon[32];
+	int client = User(event, "userid"), id = event.GetInt("weaponid");
+	event.GetString("weapon", weapon, sizeof(weapon));
+	if (id > 0 && id < sizeof(g_weaponName))
+		strcopy(g_weaponName[id], sizeof(g_weaponName[]), weapon);
+	if (StrEqual(weapon, "molotov"))
+		Stat(client, "molotovs");
+	else if (StrEqual(weapon, "pipe_bomb"))
+		Stat(client, "pipe_bombs");
+	else if (StrEqual(weapon, "vomitjar"))
+		Stat(client, "bile_jars");
+	else if (StrContains(weapon, "rifle") != -1 || StrContains(weapon, "smg") != -1 || StrContains(weapon, "shotgun") != -1
+		|| StrContains(weapon, "sniper") != -1 || StrContains(weapon, "pistol") != -1)
+		Stat(client, "shots");
+}
+
+void Event_ZombieHurt(Event event, const char[] name, bool dontBroadcast)
+{
+	int attacker = User(event, "attacker"), zombie = event.GetInt("entityid");
+	if (!IsSurvivor(attacker))
+		return;
+	BulletHit(attacker, event.GetInt("type"));
+	char class[16];
+	if (IsValidEntity(zombie) && GetEntityClassname(zombie, class, sizeof(class)) && StrEqual(class, "witch"))
+		Stat(attacker, "witch_damage", event.GetInt("amount"));
+}
+
+void Event_WitchKilled(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "userid"), "witches");
+}
+
+void Event_WitchAngry(Event event, const char[] name, bool dontBroadcast)
+{
+	if (event.GetBool("first"))
+		Stat(User(event, "userid"), "witches_startled");
+}
+
+void Event_Bile(Event event, const char[] name, bool dontBroadcast)
+{
+	int victim = User(event, "userid");
+	if (IsSurvivor(victim))
+		Stat(victim, "biled");
+}
+
+void Event_Ledge(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "userid"), "ledges");
+}
+
+void Event_Caught(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "victim"), "caught");
+}
+
+void Event_Saved(Event event, const char[] name, bool dontBroadcast)
+{
+	Saved(User(event, "userid"), User(event, "victim"));
+}
+
+void Event_SavedBy(Event event, const char[] name, bool dontBroadcast)
+{
+	Saved(User(event, "rescuer"), User(event, "victim"));
+}
+
+// The game can report one rescue twice, once for the pull and once for the choke.
+void Saved(int rescuer, int victim)
+{
+	if (!IsSurvivor(rescuer) || !IsSurvivor(victim) || rescuer == victim || FloatAbs(GetGameTime() - g_savedAt[victim]) < 1.0)
+		return;
+	g_savedAt[victim] = GetGameTime();
+	Stat(rescuer, "saves");
+}
+
+void Event_Closet(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "rescuer"), "closets");
+}
+
+void Event_Defib(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "userid"), "defibs");
+}
+
+void Event_Pills(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "userid"), "pills");
+}
+
+void Event_Adrenaline(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "userid"), "adrenaline");
+}
+
+void Event_Given(Event event, const char[] name, bool dontBroadcast)
+{
+	int weapon = event.GetInt("weapon");
+	if (weapon == WEAPON_PILLS || weapon == WEAPON_ADRENALINE)
+		Stat(User(event, "giver"), "gifts");
+}
+
+void Event_Shove(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "attacker"), "shoves");
+}
+
+void Event_Jump(Event event, const char[] name, bool dontBroadcast)
+{
+	Stat(User(event, "userid"), "jumps");
+}
+
+Action Timer_Playing(Handle timer)
+{
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		if (IsSurvivor(i))
+			Stat(i, "seconds", PLAY_CHECK);
+	}
+	return Plugin_Continue;
+}
+
+// Everyone still standing at the end of a chapter.
+void Survived()
+{
+	for (int i = 1; i <= MaxClients; i++)
+	{
+		if (IsSurvivor(i) && IsPlayerAlive(i))
+			Stat(i, "survived");
+	}
 }
 
 void Event_Revive(Event event, const char[] name, bool dontBroadcast)
@@ -241,6 +492,7 @@ void Event_Revive(Event event, const char[] name, bool dontBroadcast)
 
 void Event_Heal(Event event, const char[] name, bool dontBroadcast)
 {
+	Stat(User(event, "userid"), "medkits");
 	if (event.GetInt("userid") != event.GetInt("subject"))
 		Add(GetClientOfUserId(event.GetInt("userid")), Person::heals);
 }
@@ -282,15 +534,22 @@ void Write(const char[] result)
 		file.WriteLine("player\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d", p.id, p.name, p.ffDamage, p.ffDowns, p.ffKills,
 			p.zombies, p.specials, p.revives, p.heals, p.downs, p.deaths);
 	}
-	StringMapSnapshot keys = g_hits.Snapshot();
+	WriteList(file, "hit", g_hits);
+	WriteList(file, "stat", g_stats);
+	WriteList(file, "weapon", g_weapons);
+	delete file;
+}
+
+void WriteList(File file, const char[] kind, StringMap list)
+{
+	StringMapSnapshot keys = list.Snapshot();
 	for (int i = 0; i < keys.Length; i++)
 	{
-		char key[56];
-		int damage;
+		char key[64];
+		int amount;
 		keys.GetKey(i, key, sizeof(key));
-		g_hits.GetValue(key, damage);
-		file.WriteLine("hit\t%s\t%d", key, damage);
+		list.GetValue(key, amount);
+		file.WriteLine("%s\t%s\t%d", kind, key, amount);
 	}
 	delete keys;
-	delete file;
 }
