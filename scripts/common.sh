@@ -11,7 +11,18 @@ trap cleanup EXIT
 say()  { printf '\n==> %s\n' "$*"; }
 warn() { printf 'WARNING: %s\n' "$*" >&2; }
 die()  { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
-get()  { curl -fsSL --retry 3 --create-dirs -o "$2" "$1" || die "Download failed: $1"; }
+# get <url> <file>: gives up on a connection that stalls, and never leaves half a file behind.
+get() {
+	curl -fsSL --retry 2 --connect-timeout 15 --speed-limit 1000 --speed-time 15 --create-dirs -o "$2.part" "$1" \
+		|| die "Download failed: $1"
+	mv "$2.part" "$2"
+}
+
+# get_exact <url> <file> <sha256>: stops if the file isn't the one this kit was tested with.
+get_exact() {
+	get "$1" "$2"
+	echo "$3  $2" | sha256sum -c --quiet - || die "This download is damaged or was changed: $1"
+}
 
 # Writes a random password to a file only you can read.
 make_secret() { (umask 077; head -c 15 /dev/urandom | base64 | tr '+/' 'xy' > "$1"); }

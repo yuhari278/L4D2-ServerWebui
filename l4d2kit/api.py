@@ -2,20 +2,23 @@
 import os, re, subprocess, threading, time
 from urllib.parse import parse_qs, urlparse
 
-from . import game
+from . import game, matches
 from .campaigns import Library
 from .conf import HERE, SCRIPT, UserError, change_conf, read_conf, write_conf
 from .invite import numeric
 from .jobs import Job
+from .updates import Updates
 from .web import SESSION_SECONDS
 
 # Changing these doesn't need a restart of the game.
 NO_RESTART = {"WORKSHOP", "SERVER_ADDRESS", "STOP_WHEN_EMPTY"}
 # These are loaded into the running game straight away.
-LIVE = {"ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE", "SPECIALS", "MAP_VOTE"}
+LIVE = {"ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE", "SPECIALS", "MAP_VOTE", "MATCH_LOG"}
 
 jobs, launcher = Job(), game.Launcher()
-idle, library = game.Idle(jobs), None
+idle, library, updates = game.Idle(jobs), None, Updates()
+with open(os.path.join(HERE, "VERSION"), encoding="utf-8") as f:
+    KIT = f.read().strip()
 
 
 def start(install):
@@ -24,6 +27,7 @@ def start(install):
     game.install, library = install, Library(install)
     threading.Thread(target=idle.watch, daemon=True).start()
     threading.Thread(target=watch_address, daemon=True).start()
+    threading.Thread(target=updates.watch, args=(install,), daemon=True).start()
 
 
 # ----- login -----
@@ -44,7 +48,7 @@ def logout(h):
 def state(h):
     conf = read_conf()[1]
     h.reply(200, {**game.game_state(), "name": conf["SERVER_NAME"], "slots": int(conf["MAX_PLAYERS"] or 8),
-                  "next": launcher.target, "job": jobs.info,
+                  "next": launcher.target, "job": jobs.info, "kit": KIT, **updates.state(game.install),
                   "stops_in": idle.minutes_left(int(conf["STOP_WHEN_EMPTY"]), time.monotonic())})
 
 
@@ -144,9 +148,21 @@ def apply_live(old):
         raise UserError(p.stderr.replace("ERROR: ", "").strip() or "Could not change the game")
     if game.game_state()["power"] != "off":
         try:
-            game.rcon("exec sourcemod/l4d2_challenge.cfg;exec sourcemod/l4d2_mapvote.cfg")
+            game.rcon("exec sourcemod/l4d2_challenge.cfg;exec sourcemod/l4d2_mapvote.cfg;exec sourcemod/l4d2_matchlog.cfg")
         except OSError:
             raise UserError("Saved. The game isn't answering right now, so this starts with the next map.")
+
+
+# ----- the monthly recap -----
+
+def recap(h):
+    """/api/recap?month=2026-12, or the newest month without it"""
+    found = matches.months(game.install)
+    month = parse_qs(urlparse(h.path).query).get("month", [""])[0]
+    if month not in found:
+        month = found[0] if found else ""
+    first = {ch["map"]: c["map"] for c in library.list() for ch in c["chapters"]}
+    h.reply(200, {"months": found, "month": month, **matches.recap(game.install, month, lambda name: first.get(name, name))})
 
 
 # ----- inviting friends -----
@@ -186,6 +202,7 @@ def watch_address():
 
 
 GET = {"/api/state": state, "/api/logs": logs, "/api/maps": maps, "/api/picture": picture,
-       "/api/settings": settings, "/api/invite": invite, "/api/link": link}
+       "/api/settings": settings, "/api/invite": invite, "/api/link": link,
+       "/api/recap": recap}
 POST = {"/api/login": login, "/api/logout": logout, "/api/power": power, "/api/play": play, "/api/kick": kick,
         "/api/command": command, "/api/settings": save, "/api/sync": sync}

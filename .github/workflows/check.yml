@@ -1,0 +1,30 @@
+name: Check
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"   # every Monday, to notice when a download disappears
+permissions:
+  contents: read
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: shellcheck -S warning -x l4d2.sh scripts/*.sh tests/plugins.sh
+      - run: python3 -m unittest discover tests
+      - run: for f in web/js/*.js; do node --input-type=module --check < "$f"; done
+  plugins:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["debian:12", "debian:13", "ubuntu:24.04"]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.system }}
+    steps:
+      - run: |
+          dpkg --add-architecture i386
+          apt-get update
+          apt-get install -y ca-certificates curl tar unzip python3 git lib32gcc-s1 lib32stdc++6 lib32z1
+      - uses: actions/checkout@v7
+      - run: useradd -m tester && chown -R tester . && su tester -c tests/plugins.sh

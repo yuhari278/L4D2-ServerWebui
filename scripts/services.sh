@@ -95,10 +95,12 @@ check() {
 	else echo "FAIL  server is not running (see: ./l4d2.sh logs)"; bad=1; fi
 	if [ -n "$(ss -Hlun "sport = :$PORT")" ]; then echo "OK    listening on UDP port $PORT"
 	else echo "FAIL  nothing is listening on UDP port $PORT"; bad=1; fi
-	for f in left4dhooks l4d_CreateSurvivorBot l4dmultislots l4d2_clear_bodies l4d2_challenge l4d2_password l4d2_mapvote; do
+	for f in left4dhooks l4d_CreateSurvivorBot l4dmultislots l4d2_rescue_vehicle_multi l4d2_transition_info_fix \
+		l4d2_fix_changelevel l4d2_clear_bodies l4d2_challenge l4d2_password l4d2_mapvote l4d2_matchlog; do
 		if [ -f "$SM/plugins/$f.smx" ]; then echo "OK    $f is installed"
 		else echo "FAIL  $f is missing"; bad=1; fi
 	done
+	python3 -I "$HERE/l4d2kit/cli.py" version "$INSTALL_DIR" || true
 	log="$(sudo journalctl -u "$SERVICE" -b --no-pager -o cat)"
 	if grep -qF '[l4dtoolz] unlock' <<<"$log"; then echo "OK    L4DToolZ loaded"
 	else echo "?     no L4DToolZ message in the log; 8 players may not be able to join"; fi

@@ -21,6 +21,7 @@ RULES = {
     "ZOMBIE_PERCENT": (r"50|75|100|125|150|175|200|225|250", "Pick an amount of zombies from 50% to 250%"),
     "SPECIALS": ("auto|100|150|200|300", "Pick an amount of special infected from the list"),
     "MAP_VOTE": ("on|off", "Pick on or off for map votes"),
+    "MATCH_LOG": ("on|off", "Pick on or off for the monthly recap"),
     "STOP_WHEN_EMPTY": (r"0|[1-9][0-9]{0,3}", "Pick when to stop from the list"),
     "ADMIN_STEAM_ID": (r"(STEAM_[01]:[01]:[0-9]{1,12})?", "A Steam ID looks like STEAM_1:0:12345678"),
     "WORKSHOP": (rf"({ITEM}( {ITEM}){{0,49}})?", "Paste Steam Workshop links, one per line (up to 50)"),
@@ -46,6 +47,7 @@ def read_conf():
     values["ZOMBIE_PERCENT"] = values["ZOMBIE_PERCENT"] or "100"
     values["SPECIALS"] = values["SPECIALS"] or "auto"
     values["MAP_VOTE"] = values["MAP_VOTE"] or "on"
+    values["MATCH_LOG"] = values["MATCH_LOG"] or "on"
     values["STOP_WHEN_EMPTY"] = values["STOP_WHEN_EMPTY"] or "30"
     return text, values, int(found.get("PORT") or 27015)
 

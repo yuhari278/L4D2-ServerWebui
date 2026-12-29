@@ -136,6 +136,9 @@ Pick a campaign on the **Play** page and click the button below its chapters. If
 it on too, which takes about a minute. It stops by itself after 30 minutes with nobody playing. Change that
 under **Settings**.
 
+The **Recap** page shows who shot their friends the most this month. **Copy recap** gives you the text to paste in
+your group chat.
+
 To use admin commands in the game, enter your Steam ID under **Settings**. Then type `!admin` in chat.
 
 ## Something isn't working
@@ -157,19 +160,27 @@ Start with this. It says what's wrong:
 | A fifth player can't get in | Everyone must join with the invite page or `connect`, not through a lobby. |
 | Someone is stuck watching | They type `!join` in chat. |
 | The server broke after a game update | Run `./l4d2.sh update`. |
+| Something broke after you ran `update` | Run `./l4d2.sh restore`. It puts the old plugins back. |
 
 `./l4d2.sh logs` shows what the server is doing. Press Ctrl+C to leave it.
 
 ## Update or remove
 
-After a Left 4 Dead 2 update:
+The control page tells you when a Left 4 Dead 2 update is out. Then run:
 
 ```bash
 ./l4d2.sh update
 ```
 
+It saves a copy of the plugins and their settings first, and keeps the last three. If something is wrong
+afterwards, this puts the plugins back. The game itself stays updated:
+
+```bash
+./l4d2.sh restore
+```
+
 To use a newer version of this kit, replace its files but keep your `settings.conf`, `invite-link.txt` and
-`invite.html`. Then run `./l4d2.sh settings` and `./l4d2.sh web`.
+`invite.html`. Then run `./l4d2.sh plugins` and `./l4d2.sh web`.
 
 To stop using it, turn off the page and the game server:
 

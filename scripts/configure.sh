@@ -7,6 +7,7 @@ write_live() {
 	printf '%s\nl4d2_challenge_percent "%s"\nl4d2_challenge_manual "%s"\nl4d2_challenge_specials "%s"\n' "$mark" \
 		"$EXTRA_PERCENT" "$MANUAL_PERCENT" "$SPECIALS_PERCENT" > "$GAME/cfg/sourcemod/l4d2_challenge.cfg"
 	printf '%s\nl4d2_mapvote "%s"\n' "$mark" "$VOTE_MODE" > "$GAME/cfg/sourcemod/l4d2_mapvote.cfg"
+	printf '%s\nl4d2_matchlog "%s"\n' "$mark" "$LOG_MODE" > "$GAME/cfg/sourcemod/l4d2_matchlog.cfg"
 }
 
 # The campaigns players can choose with !mapvote.

@@ -124,7 +124,10 @@ class Library:
 
     def write(self, path):
         """The list the !mapvote plugin reads. See plugins/l4d2_mapvote.sp."""
-        lines = [f"{c['map']}\t{int(c['custom'])}\t{' '.join(c['title'].split())[:60]}\n" for c in self.list()]
+        lines = []
+        for c in self.list():
+            maps = "," + ",".join(ch["map"] for ch in c["chapters"]) + ","
+            lines.append(f"{c['map']}\t{int(c['custom'])}\t{' '.join(c['title'].split())[:60]}\t{maps[:1000]}\n")
         with open(path + ".new", "w", encoding="utf-8") as f:
             f.writelines(lines)
         os.replace(path + ".new", path)

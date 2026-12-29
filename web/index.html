@@ -24,7 +24,7 @@
       <p id="status" role="status"></p>
     </div>
     <nav aria-label="Pages">
-      <a href="#play">Play</a><a href="#maps">Maps</a><a href="#settings">Settings</a><a href="#console">Console</a>
+      <a href="#play">Play</a><a href="#maps">Maps</a><a href="#recap">Recap</a><a href="#settings">Settings</a><a href="#console">Console</a>
     </nav>
     <div id="power">
       <button id="copy-link" hidden>Copy invite link</button>
@@ -32,6 +32,8 @@
       <button id="stop">Stop</button>
     </div>
   </header>
+
+  <p id="update" role="status" hidden><strong>A Left 4 Dead 2 update is out.</strong> Until you install it, friends may not be able to join. On the server, run <code>./l4d2.sh update</code></p>
 
   <div id="job" role="status" hidden>
     <strong id="job-title"></strong>
@@ -62,6 +64,26 @@
       <button class="main">Download maps</button>
     </form>
     <section><h2>On your server</h2><ul id="installed"></ul></section>
+  </main>
+
+  <main id="view-recap" hidden>
+    <div id="recap-top">
+      <select class="field" id="month" aria-label="Month"></select>
+      <button id="copy-recap">Copy recap</button>
+    </div>
+    <p id="recap-empty" class="dim">Nothing here yet. Matches show up after you finish or leave a chapter.</p>
+    <div id="recap-body" hidden>
+      <section>
+        <h2 id="recap-title"></h2>
+        <p id="recap-text"></p>
+        <table>
+          <thead><tr><th scope="col">Friendly fire</th><th scope="col">Damage</th><th scope="col">Downed</th><th scope="col">Killed</th></tr></thead>
+          <tbody id="friendly-fire"></tbody>
+        </table>
+      </section>
+      <section><h2>Also this month</h2><dl id="awards"></dl></section>
+      <section><h2>Matches</h2><ul id="matches"></ul></section>
+    </div>
   </main>
 
   <main id="view-settings" hidden>
@@ -101,12 +123,15 @@
       <section>
         <h2>Running</h2>
         <label>First campaign <select class="field" name="START_MAP"></select></label>
-        <label><span>Map votes <small>Players type !mapvote in chat to vote for a campaign</small></span>
+        <label><span>Map votes <small>With !mapvote in chat, and after the credits of a finale</small></span>
           <select class="field" name="MAP_VOTE"><option value="on">On</option><option value="off">Off</option></select></label>
+        <label><span>Monthly recap <small>Remembers matches and friendly fire, on your server only</small></span>
+          <select class="field" name="MATCH_LOG"><option value="on">On</option><option value="off">Off</option></select></label>
         <label>Stop when nobody plays <select class="field" name="STOP_WHEN_EMPTY">
           <option value="15">After 15 minutes</option><option value="30">After 30 minutes</option><option value="60">After 1 hour</option><option value="120">After 2 hours</option><option value="0">Never</option></select></label>
         <label><span>Your Steam ID <small>Lets you type !admin in the game. Looks like STEAM_1:0:12345678</small></span>
           <input class="field" name="ADMIN_STEAM_ID" autocomplete="off"></label>
+        <p class="dim" id="versions"></p>
       </section>
       <div id="save-bar"><button class="main" id="save">Save</button><p class="dim" id="save-note"></p></div>
     </form>

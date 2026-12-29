@@ -1,0 +1,25 @@
+// Where to find the function that ends a campaign after its credits. Used by l4d2_mapvote.sp.
+"Games"
+{
+	"left4dead2"
+	{
+		"Functions"
+		{
+			"CDirector::StartScenarioExit"
+			{
+				"signature"	"CDirector::StartScenarioExit"
+				"callconv"	"thiscall"
+				"return"	"void"
+				"this"		"ignore"
+			}
+		}
+		"Signatures"
+		{
+			"CDirector::StartScenarioExit"
+			{
+				"library"	"server"
+				"linux"		"@_ZN9CDirector17StartScenarioExitEv"
+			}
+		}
+	}
+}

@@ -2,14 +2,20 @@
 
 Run your own Left 4 Dead 2 co-op server for up to 8 friends (or 16), and control it from a web page.
 
+![The Play page with the campaign posters](docs/images/play.jpg)
+
 - **Play:** see each campaign's poster and chapters, pick one, and start it. The server turns on if it's off.
 - **Easy to join:** friends open one page, click to get the maps, and click to join. No files to move.
 - **Custom maps:** paste Steam Workshop links and the server downloads them.
 - **Your kind of hard:** zombies, special infected and Tanks grow with the number of players, or stay at an amount you set.
-- **Vote for the next map:** players type `!mapvote` in chat and pick a campaign together.
+- **Vote for the next map:** players type `!mapvote` in chat and pick a campaign together. After a finale the
+  credits play to the end, then everyone votes for the next campaign.
+- **Monthly recap:** who shot their friends the most, who saved everyone, and every match you played.
 - **Clean floors:** dead zombies fade out for everyone. Players install nothing.
 - **Private:** new friends type the password in chat once, and the server remembers them.
 - **Sleeps when empty:** it stops by itself after 30 minutes with nobody playing.
+- **Safe to update:** the page says when a game update is out, plugin versions are fixed, and one command puts the
+  old plugins back.
 
 ## Start here
 
@@ -44,7 +50,9 @@ your router, inviting friends and fixing common problems.
 | `./l4d2.sh settings` | Apply changes you made in `settings.conf` |
 | `./l4d2.sh maps` | Download or update your Workshop maps |
 | `./l4d2.sh invite` | Create the page for your friends |
-| `./l4d2.sh update` | Update after a game update |
+| `./l4d2.sh update` | Update after a game update. Saves a copy of the plugins first |
+| `./l4d2.sh restore` | Go back to the last saved copy of the plugins |
+| `./l4d2.sh plugins` | Reinstall only the plugins |
 | `./l4d2.sh check` | Check that everything works |
 | `./l4d2.sh logs` | Show live output |
 | `./l4d2.sh start` / `stop` / `restart` | Control the server |
@@ -72,8 +80,15 @@ Zombies at once never go above 80. Some maps set their own limits, which win ove
 **Special infected** have their own setting, `SPECIALS`. The normal game allows 1 to 3 at once, even for 8
 players. `auto` grows with the group, up to twice as many with 8. You can also pick 100, 150, 200 or 300 percent.
 
-**Map votes:** anyone can type `!mapvote` in chat, or `!mapvote parish`, to vote for another campaign. Turn it
-off with `MAP_VOTE="off"`.
+**Map votes:** anyone can type `!mapvote` in chat, or `!mapvote parish`, to vote for another campaign. After a
+finale, the credits and statistics always play to the end. Then everyone gets 25 seconds to pick the next campaign,
+instead of going back to the lobby. If nobody picks, the next official campaign starts. Turn both off with
+`MAP_VOTE="off"`.
+
+**Monthly recap:** the server writes down each chapter: who played, how it ended, and the friendly fire. See it on
+the **Recap** page, where one button copies it as text for your group chat. Turn it off with `MATCH_LOG="off"`.
+
+![The Recap page](docs/images/recap.png)
 
 `settings` and `update` rewrite the game's `server.cfg`. Put your own server commands in
 `left4dead2/cfg/custom.cfg`, which is left alone.
@@ -85,6 +100,11 @@ off with `MAP_VOTE="off"`.
 - The control page answers only your home network, or a VPN such as Tailscale.
 - `settings.conf`, `invite.html` and `invite-link.txt` hold your passwords or private links. Git ignores
   them. **If you upload this folder another way, leave them out.**
+- The recap keeps names and Steam IDs in `left4dead2/addons/sourcemod/data/l4d2_matches` on your server. Only people
+  with the control page's password can see it. Delete a month's file to forget it.
+- Copies made before an update are in the `backups` folder of the game server. They hold passwords, so only your
+  user can read them.
+- The control page asks Steam a few times a day whether the game has an update. It sends only the game's version.
 - Turning on the control page lets your user start, stop and restart the game server, and nothing else,
   without a sudo password.
 
@@ -95,11 +115,12 @@ Each part does one job, so you can change one without reading the rest.
 | Where | What's inside |
 |---|---|
 | `l4d2.sh` | The commands above |
-| `scripts/` | What the commands do: `settings`, `install`, `configure`, `friends`, `services` |
+| `scripts/` | What the commands do: `settings`, `backup`, `install`, `configure`, `friends`, `services` |
 | `webui.py` | Starts the control page |
 | `l4d2kit/` | The control page's server, in Python with nothing to install |
 | `web/` | The control page itself: one HTML file, one CSS file, and a small script for each part in `web/js/` |
-| `plugins/` | Four SourceMod plugins made for this kit: fading bodies, extra challenge, password, map votes |
+| `plugins/` | Five SourceMod plugins made for this kit: fading bodies, extra challenge, password, map votes, match log |
+| `tests/` | Checks that run without the game |
 | `docs/` | The setup guide and how to get an invite link |
 
 Some places to start:
@@ -111,15 +132,30 @@ Some places to start:
 - **The invite page:** `l4d2kit/invite.html`.
 - **Your own plugin:** put the `.sp` file in `plugins/` and run `./l4d2.sh settings`.
 
-Campaign pictures and names are read from the game files on your server. None are included here.
+After a change, run the checks. The second one downloads and builds every plugin in a temporary folder:
+
+```bash
+python3 -m unittest discover tests
+```
+
+```bash
+tests/plugins.sh
+```
+
+Campaign pictures and names are read from the game files on your server. The kit doesn't include them. The
+screenshots here show some, and they belong to Valve.
+
+What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Made with
 
 These are downloaded from their own sites during installation:
 [SourceMod and Metamod](https://www.sourcemod.net),
 [L4DToolZ](https://github.com/fdxx/l4dtoolz),
-[Left 4 DHooks](https://github.com/SilvDev/Left4DHooks) by SilverShot, and
-[l4dmultislots](https://github.com/fbef0102/L4D1_2-Plugins) by HarryPotter and others.
+[Left 4 DHooks](https://github.com/SilvDev/Left4DHooks) by SilverShot,
+[l4dmultislots, l4d2_rescue_vehicle_multi and l4d2_transition_info_fix](https://github.com/fbef0102/L4D1_2-Plugins)
+by HarryPotter, sorallll, IA/NanaNana and others, and
+[l4d2_fix_changelevel](https://github.com/Target5150/MoYu_Server_Stupid_Plugins) by Lux and Forgetest.
 
 ## License
 

@@ -4,7 +4,7 @@ import { store, interrupts } from "./store.js";
 import { $, act, ask, copy, el, note, submit } from "./ui.js";
 
 // The same lists as in l4d2kit/api.py.
-const LIVE = ["ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE", "SPECIALS", "MAP_VOTE"];   // changed in the running game
+const LIVE = ["ZOMBIE_MODE", "ZOMBIE_PERCENT", "CHALLENGE", "SPECIALS", "MAP_VOTE", "MATCH_LOG"];   // changed in the running game
 const NO_RESTART = ["SERVER_ADDRESS", "STOP_WHEN_EMPTY", ...LIVE];
 const form = $("settings-form");
 const changed = () => [...new FormData(form)].filter(([k, v]) => v !== store.settings[k]);
@@ -61,6 +61,8 @@ function zombies() {
 
 export function render() {
   zombies();
+  const { version, update, kit } = store.game;
+  $("versions").textContent = `Game version ${version || "unknown"}${update ? ", an update is out" : update === false ? ", up to date" : ""}. Kit version ${kit}.`;
   const n = changed().length;
   $("save").disabled = !n;
   $("save").textContent = restarts() ? "Save and restart" : "Save";

@@ -1,12 +1,17 @@
 # shellcheck shell=bash
 # Installs the game, SourceMod and the plugins. Loaded by l4d2.sh.
 
-# Plugin versions. These are pinned so an upstream change can't break the server.
-SM_BRANCH="1.12"
+# Exact versions, so a change on someone else's site can't break the server.
+# After changing one, run tests/plugins.sh.
+METAMOD_URL="https://mms.alliedmods.net/mmsdrop/1.12/mmsource-1.12.0-git1231-linux.tar.gz"
+METAMOD_SHA256="12605ab107b2dbf0c3820b48c37b0e5fc0dde92acbb8d7282e6a92d06aa36a74"
+SOURCEMOD_URL="https://sm.alliedmods.net/smdrop/1.12/sourcemod-1.12.0-git7268-linux.tar.gz"
+SOURCEMOD_SHA256="cddbf9f07df9d25d11359ea81694c3b823e9a83d67bbbb3270fb40bfcf43d9ff"
 L4DTOOLZ_URL="https://github.com/fdxx/l4dtoolz/releases/download/v0.5.2/l4dtoolz-linux-8d3b155.zip"
 L4DTOOLZ_SHA256="c19a2e098dc792e616435196cc1a8b8540903446d85ff6ac6ad832507fc3464c"
 DHOOKS_RAW="https://raw.githubusercontent.com/SilvDev/Left4DHooks/42fdd4681fc682b51fc91d2cc85e4313c6bdbf0e/sourcemod"
 SLOTS_RAW="https://raw.githubusercontent.com/fbef0102/L4D1_2-Plugins/9daf6b7ef93d7d2b146e3f06ad40f53dff60333c"
+LEVELFIX_RAW="https://raw.githubusercontent.com/Target5150/MoYu_Server_Stupid_Plugins/50c457a46178cb108a603b530894635d825a94b8/The%20Last%20Stand/l4d2_fix_changelevel"
 
 install_packages() {
 	say "Installing system packages"
@@ -65,31 +70,30 @@ build_plugin() {
 # The plugins that come with this kit, in the plugins folder.
 build_own_plugins() {
 	local f
+	for f in "$HERE"/plugins/gamedata/*.txt; do install -m 644 "$f" "$SM/gamedata/"; done
 	for f in "$HERE"/plugins/*.sp; do build_plugin "$f"; done
 }
 
-install_mods() {
-	say "Installing Metamod and SourceMod $SM_BRANCH"
-	local mm sm keep=()
-	mm="$(curl -fsSL "https://mms.alliedmods.net/mmsdrop/$SM_BRANCH/mmsource-latest-linux")" || die "Can't reach the Metamod site"
-	sm="$(curl -fsSL "https://sm.alliedmods.net/smdrop/$SM_BRANCH/sourcemod-latest-linux")" || die "Can't reach the SourceMod site"
-	get "https://mms.alliedmods.net/mmsdrop/$SM_BRANCH/$mm" "$TMP/mm.tar.gz"
-	get "https://sm.alliedmods.net/smdrop/$SM_BRANCH/$sm" "$TMP/sm.tar.gz"
-	# On later runs keep your own SourceMod configuration.
-	if [ -d "$SM/configs" ]; then keep=(--exclude='addons/sourcemod/configs' --exclude='cfg'); fi
+# Downloads and builds every plugin in a separate folder. The server can keep running meanwhile, and a
+# download that fails changes nothing.
+fetch_mods() {
+	local GAME="$TMP/new" SM="$TMP/new/addons/sourcemod"   # build_plugin uses these too
+	mkdir -p "$GAME"
+	say "Downloading Metamod and SourceMod"
+	get_exact "$METAMOD_URL" "$TMP/mm.tar.gz" "$METAMOD_SHA256"
+	get_exact "$SOURCEMOD_URL" "$TMP/sm.tar.gz" "$SOURCEMOD_SHA256"
 	tar -xzf "$TMP/mm.tar.gz" -C "$GAME"
-	tar -xzf "$TMP/sm.tar.gz" -C "$GAME" "${keep[@]}"
+	tar -xzf "$TMP/sm.tar.gz" -C "$GAME"
 
-	say "Installing L4DToolZ (player limit)"
-	get "$L4DTOOLZ_URL" "$TMP/l4dtoolz.zip"
-	echo "$L4DTOOLZ_SHA256  $TMP/l4dtoolz.zip" | sha256sum -c --quiet - || die "The L4DToolZ download is damaged or was changed"
+	say "Downloading L4DToolZ (player limit)"
+	get_exact "$L4DTOOLZ_URL" "$TMP/l4dtoolz.zip" "$L4DTOOLZ_SHA256"
 	unzip -q "$TMP/l4dtoolz.zip" -d "$TMP/l4dtoolz"
 	local vdf
 	vdf="$(find "$TMP/l4dtoolz" -name l4dtoolz.vdf -print -quit)"
 	[ -n "$vdf" ] || die "The L4DToolZ download has an unexpected layout"
 	cp -r "$(dirname "$vdf")/." "$GAME/addons/"
 
-	say "Installing Left 4 DHooks and the extra survivors plugin"
+	say "Downloading Left 4 DHooks and the extra survivors plugin"
 	local f inc="$TMP/build/include" p
 	get "$DHOOKS_RAW/plugins/left4dhooks.smx"          "$SM/plugins/left4dhooks.smx"
 	get "$DHOOKS_RAW/gamedata/left4dhooks.l4d2.txt"    "$SM/gamedata/left4dhooks.l4d2.txt"
@@ -108,5 +112,26 @@ install_mods() {
 		get "$SLOTS_RAW/$p/scripting/$p.sp" "$TMP/build/$p.sp"
 		build_plugin "$TMP/build/$p.sp" -i"$inc"
 	done
+
+	say "Downloading fixes for more than 4 players and for changing campaigns"
+	for p in l4d2_rescue_vehicle_multi l4d2_transition_info_fix; do
+		get "$SLOTS_RAW/$p/gamedata/$p.txt" "$SM/gamedata/$p.txt"
+		get "$SLOTS_RAW/$p/scripting/$p.sp" "$TMP/build/$p.sp"
+		build_plugin "$TMP/build/$p.sp" -i"$inc"
+	done
+	p=l4d2_fix_changelevel
+	get "$LEVELFIX_RAW/gamedata/$p.txt" "$SM/gamedata/$p.txt"
+	get "$LEVELFIX_RAW/scripting/$p.sp" "$TMP/build/$p.sp"
+	build_plugin "$TMP/build/$p.sp" -i"$inc"
+
 	build_own_plugins
+}
+
+# Puts what fetch_mods made into the game. The server must be off.
+put_mods() {
+	say "Installing the plugins"
+	# On later runs keep your own SourceMod configuration.
+	if [ -d "$SM/configs" ]; then rm -rf -- "$TMP/new/addons/sourcemod/configs" "$TMP/new/cfg"; fi
+	mkdir -p "$GAME"
+	cp -r --preserve=mode,timestamps "$TMP/new/." "$GAME/"
 }

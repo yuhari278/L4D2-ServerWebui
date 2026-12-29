@@ -4,11 +4,12 @@ import * as log from "./console.js";
 import * as maps from "./maps.js";
 import * as play from "./play.js";
 import * as players from "./players.js";
+import * as recap from "./recap.js";
 import * as settings from "./settings.js";
 import { store, interrupts, placeName } from "./store.js";
 import { $, act, ask, submit } from "./ui.js";
 
-const VIEWS = ["play", "maps", "settings", "console"];
+const VIEWS = ["play", "maps", "recap", "settings", "console"];
 let poll, lastJob = "", closedJob = 0;
 
 function route() {
@@ -19,6 +20,7 @@ function route() {
   }
   scrollTo(0, 0);
   if (view === "console" && !$("app").hidden) act(null, log.load);
+  if (view === "recap" && !$("app").hidden) act(null, recap.load);
 }
 
 function status() {
@@ -35,6 +37,7 @@ function render() {
   $("app").className = power;
   $("name").textContent = document.title = name;
   $("status").textContent = status();
+  $("update").hidden = !store.game.update;
   $("restart").hidden = $("stop").hidden = power === "off";
   play.render(); players.render(refresh); settings.render(); job();
   document.documentElement.style.setProperty("--hud", document.querySelector("footer").offsetHeight + "px");
@@ -77,7 +80,7 @@ async function open() {
 }
 
 whenLoggedOut(showLogin);
-play.setup(refresh); maps.setup(refresh); settings.setup(refresh); log.setup();
+play.setup(refresh); maps.setup(refresh); settings.setup(refresh); recap.setup(); log.setup();
 addEventListener("hashchange", route);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("app").hidden) refresh() });
 submit("login-form", (_, button) => act(button, async () => {
