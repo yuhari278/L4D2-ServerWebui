@@ -14,7 +14,7 @@ the game downloading.
 
 ## 1. Get this folder onto the server
 
-Download this project on your PC and unpack it. In a terminal, go to the folder that **contains**
+Download this project on your PC, unpack it, and rename the folder to `l4d2-server`. In a terminal, go to the folder that **contains**
 `l4d2-server`, then run this with your own user name and server address:
 
 ```bash
