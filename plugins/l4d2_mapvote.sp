@@ -4,8 +4,9 @@
 // Everyone then votes yes or no. A player who is alone goes straight to the campaign.
 //
 // After a finale, the credits and statistics always play to the end. The game leaves when they are over
-// or when everyone has skipped them, and that is when this plugin asks where to go next instead of
-// sending everyone to the lobby. If a vote passes during the credits, its campaign waits until then too.
+// or when everyone has skipped them. Screens are black by then, so nobody would see a menu. This plugin
+// starts the next campaign instead of sending everyone to the lobby, and asks there if they want another one.
+// If a vote passes during the credits, its campaign is the next one and nobody is asked again.
 //
 // l4d2.sh writes the list of campaigns, one per line:
 // first map <tab> 1 for a Workshop map <tab> title <tab> all its maps, with commas around each
@@ -20,8 +21,11 @@
 #define WAIT_SECONDS 60      // after a vote that didn't pass
 #define TIP_SECONDS 30.0
 #define MAX_CAMPAIGNS 200
-#define NEXT_SECONDS 25      // the vote after the credits. Also gives slow credits time to finish
+#define NEXT_SECONDS 30      // the vote in the next campaign
 #define NEXT_CHOICES 6
+#define CREDITS_WAIT 8       // the longest wait for someone whose credits play slower
+#define CALM_SECONDS 3       // everyone has loaded and can look around for this long before the vote
+#define ARRIVE_SECONDS 90    // ask anyway after this long
 
 native bool L4D2Password_IsWaiting(int client);
 
@@ -41,6 +45,10 @@ bool g_changing;
 bool g_won;                   // the rescue left: the credits are next or already playing
 bool g_leaving;               // the credits are over
 bool g_chosen;                // a vote passed during the credits
+bool g_ask;                   // ask for another campaign once everyone has arrived
+bool g_creditsDone[MAXPLAYERS + 1];
+int g_waited;
+int g_calm;
 int g_voters;
 int g_nextVote;
 int g_told[MAXPLAYERS + 1];   // user ID that has seen the tip
@@ -50,7 +58,7 @@ public Plugin myinfo =
 	name = "L4D2 Map Vote",
 	author = "l4d2-server",
 	description = "Lets players choose the next campaign with !mapvote",
-	version = "1.1",
+	version = "1.2",
 	url = ""
 };
 
@@ -63,10 +71,11 @@ public APLRes AskPluginLoad2(Handle self, bool late, char[] error, int size)
 public void OnPluginStart()
 {
 	g_enabled = CreateConVar("l4d2_mapvote", "1", "Players can choose the next campaign with !mapvote. 0 = off", FCVAR_NOTIFY, true, 0.0, true, 1.0);
-	g_afterFinale = CreateConVar("l4d2_mapvote_finale", "1", "After the credits, vote for the next campaign instead of going to the lobby. 0 = off", FCVAR_NOTIFY, true, 0.0, true, 1.0);
+	g_afterFinale = CreateConVar("l4d2_mapvote_finale", "1", "After the credits, start the next campaign and vote there instead of going to the lobby. 0 = off", FCVAR_NOTIFY, true, 0.0, true, 1.0);
 	AutoExecConfig(true, "l4d2_mapvote");
 	g_campaigns = new ArrayList(sizeof(Campaign));
 	RegConsoleCmd("sm_mapvote", Command_MapVote, "Choose the next campaign");
+	AddCommandListener(Command_CreditsDone, "outtro_stats_done");
 	HookEvent("finale_vehicle_leaving", Event_Won, EventHookMode_PostNoCopy);
 	HookEvent("finale_win", Event_Won, EventHookMode_PostNoCopy);
 	HookEvent("round_start", Event_RoundStart, EventHookMode_PostNoCopy);
@@ -82,6 +91,11 @@ public void OnPluginStart()
 
 void Event_Won(Event event, const char[] name, bool dontBroadcast)
 {
+	if (!g_won)
+	{
+		for (int i = 1; i <= MaxClients; i++)
+			g_creditsDone[i] = false;
+	}
 	g_won = true;
 }
 
@@ -101,7 +115,8 @@ MRESReturn Detour_Exit()
 		if (!g_campaigns.Length)
 			return MRES_Ignored;
 		g_leaving = true;
-		RequestFrame(AfterCredits);
+		g_waited = 0;
+		CreateTimer(1.0, Timer_AfterCredits, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
 	}
 	return MRES_Supercede;
 }
@@ -110,6 +125,12 @@ public void OnMapStart()
 {
 	g_changing = g_won = g_leaving = g_chosen = false;
 	g_nextVote = 0;
+	if (g_ask)
+	{
+		g_ask = false;
+		g_waited = g_calm = 0;
+		CreateTimer(1.0, Timer_Arriving, _, TIMER_REPEAT | TIMER_FLAG_NO_MAPCHANGE);
+	}
 }
 
 public void OnClientPutInServer(int client)
@@ -350,29 +371,74 @@ Action Timer_Change(Handle timer)
 
 // ----- after the credits -----
 
-void AfterCredits()
+// Every player's game says when its credits are over. The first one makes the server want to leave.
+Action Command_CreditsDone(int client, const char[] command, int args)
 {
-	if (g_chosen)
+	if (client > 0 && client <= MaxClients)
+		g_creditsDone[client] = true;
+	return Plugin_Continue;
+}
+
+Action Timer_AfterCredits(Handle timer)
+{
+	if (++g_waited < CREDITS_WAIT)
 	{
-		ChangeSoon();
-		return;
+		for (int i = 1; i <= MaxClients; i++)
+		{
+			if (IsClientInGame(i) && !IsFakeClient(i) && !g_creditsDone[i])
+				return Plugin_Continue;
+		}
 	}
-	int voters[MAXPLAYERS], count, now = CurrentCampaign(), next = CampaignAfter(now);
+	if (!g_chosen)
+	{
+		g_campaigns.GetArray(CampaignAfter(CurrentCampaign()), g_next);
+		g_ask = true;
+	}
+	LogMessage("The credits are over. Next: %s (%s)", g_next.title, g_next.map);
+	ServerCommand("changelevel %s", g_next.map);
+	return Plugin_Stop;
+}
+
+// Waits until everyone is in the new campaign and the intro scene is over. It hides menus too.
+Action Timer_Arriving(Handle timer)
+{
+	bool calm = true;
+	int voters[MAXPLAYERS], count;
+	g_waited++;
 	for (int i = 1; i <= MaxClients; i++)
 	{
-		if (CanVote(i))
-			voters[count++] = i;
+		if (IsClientConnected(i) && !IsClientInGame(i) && !IsFakeClient(i))
+			calm = false;
+		if (!IsClientInGame(i) || !CanVote(i))
+			continue;
+		voters[count++] = i;
+		if (GetEntPropEnt(i, Prop_Send, "m_hViewEntity") > 0 || GetEntityFlags(i) & FL_FROZEN)
+			calm = false;
 	}
-	// The campaign after this one comes first. It's also where everyone goes if nobody votes.
-	g_campaigns.GetArray(next, g_next);
+	g_calm = calm && count ? g_calm + 1 : 0;
+	if (g_calm < CALM_SECONDS && g_waited < ARRIVE_SECONDS)
+		return Plugin_Continue;
+	if (count && g_enabled.BoolValue && !g_changing && !IsVoteInProgress())
+		AskHere(voters, count);
+	return Plugin_Stop;
+}
+
+void AskHere(int[] voters, int count)
+{
+	LoadCampaigns();
+	int now = CurrentCampaign();
+	if (now == -1)
+		return;
+	Campaign c;
+	g_campaigns.GetArray(now, c);
 	Menu vote = new Menu(Menu_Next);
 	vote.VoteResultCallback = Votes_Next;
-	vote.SetTitle("Where to next?");
-	AddCampaign(vote, next);
+	vote.SetTitle("Play %s, or another campaign?", c.title);
+	vote.AddItem("stay", "Stay here");
 	ArrayList others = new ArrayList();
 	for (int i = 0; i < g_campaigns.Length; i++)
 	{
-		if (i != now && i != next)
+		if (i != now)
 			others.Push(i);
 	}
 	while (others.Length && vote.ItemCount < NEXT_CHOICES)
@@ -383,15 +449,10 @@ void AfterCredits()
 	}
 	delete others;
 	vote.ExitButton = false;
-	if (IsVoteInProgress())
-		CancelVote();
-	if (count && vote.DisplayVote(voters, count, NEXT_SECONDS))
-	{
-		PrintToChatAll("\x04[Maps]\x01 That's the end! Vote for the next campaign.");
-		return;
-	}
-	delete vote;
-	ChangeSoon();
+	if (vote.DisplayVote(voters, count, NEXT_SECONDS))
+		PrintToChatAll("\x04[Maps]\x01 Stay here, or play another campaign? Vote with the number keys. \x05!mapvote\x01 shows them all.");
+	else
+		delete vote;
 }
 
 void AddCampaign(Menu menu, int index)
@@ -437,17 +498,25 @@ int Menu_Next(Menu menu, MenuAction action, int param1, int param2)
 {
 	if (action == MenuAction_End)
 		delete menu;
-	else if (action == MenuAction_VoteCancel)
-		ChangeSoon();   // nobody voted
 	return 0;
 }
 
+// The most votes win. Staying wins a tie.
 void Votes_Next(Menu menu, int votes, int clients, const int[][] clientInfo, int items, const int[][] itemInfo)
 {
 	char map[64];
-	menu.GetItem(itemInfo[0][VOTEINFO_ITEM_INDEX], map, sizeof(map));
-	int i = g_campaigns.FindString(map, Campaign::map);
-	if (i != -1)
-		g_campaigns.GetArray(i, g_next);
+	for (int i = 0; i < items && itemInfo[i][VOTEINFO_ITEM_VOTES] == itemInfo[0][VOTEINFO_ITEM_VOTES]; i++)
+	{
+		menu.GetItem(itemInfo[i][VOTEINFO_ITEM_INDEX], map, sizeof(map));
+		if (StrEqual(map, "stay"))
+			break;
+	}
+	int campaign = g_campaigns.FindString(map, Campaign::map);
+	if (campaign == -1)
+	{
+		PrintToChatAll("\x04[Maps]\x01 Staying here. Have fun!");
+		return;
+	}
+	g_campaigns.GetArray(campaign, g_next);
 	ChangeSoon();
 }

@@ -1,5 +1,10 @@
 # Changes
 
+## 0.11.1
+
+- The vote after a finale shows up at the start of the next campaign. Before, it was on the black screen after the
+  credits, where nobody could see it
+
 ## 0.11.0
 
 - The recap keeps everyone's stats: aim, headshots, favourite weapon, each kind of special infected, damage, rescues,
