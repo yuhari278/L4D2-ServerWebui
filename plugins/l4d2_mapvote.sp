@@ -404,7 +404,6 @@ Action Timer_Arriving(Handle timer)
 {
 	bool calm = true;
 	int voters[MAXPLAYERS], count;
-	g_waited++;
 	for (int i = 1; i <= MaxClients; i++)
 	{
 		if (IsClientConnected(i) && !IsClientInGame(i) && !IsFakeClient(i))
@@ -415,10 +414,13 @@ Action Timer_Arriving(Handle timer)
 		if (GetEntPropEnt(i, Prop_Send, "m_hViewEntity") > 0 || GetEntityFlags(i) & FL_FROZEN)
 			calm = false;
 	}
-	g_calm = calm && count ? g_calm + 1 : 0;
+	if (!count)
+		return Plugin_Continue;   // nobody is in yet
+	g_waited++;
+	g_calm = calm ? g_calm + 1 : 0;
 	if (g_calm < CALM_SECONDS && g_waited < ARRIVE_SECONDS)
 		return Plugin_Continue;
-	if (count && g_enabled.BoolValue && !g_changing && !IsVoteInProgress())
+	if (g_enabled.BoolValue && !g_changing && !IsVoteInProgress())
 		AskHere(voters, count);
 	return Plugin_Stop;
 }
